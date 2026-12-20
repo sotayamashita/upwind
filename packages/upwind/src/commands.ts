@@ -188,7 +188,7 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
     usage: ['upwind report [directory] [options]'],
     examples: [
       ['upwind report > report.html', 'Save an offline report'],
-      ['upwind report --path /pricing --format json', 'Save a measurement for comparison'],
+      ['upwind report --format json', 'Save a measurement for comparison'],
     ],
     options: [
       {
@@ -207,7 +207,7 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         long: 'input',
         value: 'file',
         repeatable: true,
-        description: 'Read saved inspect, migrate, preview or report JSON',
+        description: 'Read inspect/migrate/preview/report JSON',
       },
       {
         long: 'compare',

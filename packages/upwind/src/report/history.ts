@@ -74,18 +74,20 @@ function wasPassing(row: Row | undefined): boolean {
 function lostResponse(row: Row, previous: Map<string, Row>, rows: readonly Row[]): boolean {
   if (row.area !== 'Run' || !row.name.startsWith('/')) return false;
   if (
-    rows.some(
-      (item) =>
+    rows.some((item) => {
+      return (
         item.area === 'Delivery' &&
         item.name === row.name &&
         item.state === 'failed' &&
-        Object.hasOwn(DECISIONS, item.value),
-    )
+        Object.hasOwn(DECISIONS, item.value)
+      );
+    })
   )
     return false;
-  return previous
-    .values()
-    .some((prior) => prior.area === 'Delivery' && prior.name === row.name && wasPassing(prior));
+  for (const prior of previous.values()) {
+    if (prior.area === 'Delivery' && prior.name === row.name && wasPassing(prior)) return true;
+  }
+  return false;
 }
 
 function sample(snapshot: Snapshot, previous: Map<string, Row>): Trend {

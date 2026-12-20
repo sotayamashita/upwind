@@ -15,9 +15,12 @@ function heading(report: Snapshot): string {
     .join(' · ');
 }
 
+function tally(rows: readonly Row[], state: Row['state']): number {
+  return rows.filter((item) => item.state === state).length;
+}
+
 function summary(rows: readonly Row[]): string {
-  const count = (state: Row['state']) => rows.filter((item) => item.state === state).length;
-  return `${count('failed')} failed · ${count('review')} to review · ${count('changed')} changed · ${count('unknown')} unknown`;
+  return `${tally(rows, 'failed')} failed · ${tally(rows, 'review')} to review · ${tally(rows, 'changed')} changed · ${tally(rows, 'unknown')} unknown`;
 }
 
 export function markdown(report: Snapshot): string {
@@ -78,12 +81,9 @@ export function html(report: Snapshot): string {
   const states = [...new Set(rows.map((item) => item.state))];
   const counts = [
     ['Observations', rows.length],
-    ['Changed', rows.filter((item) => item.state === 'changed').length],
-    [
-      'Review or unknown',
-      rows.filter((item) => item.state === 'review' || item.state === 'unknown').length,
-    ],
-    ['Failed', rows.filter((item) => item.state === 'failed').length],
+    ['Changed', tally(rows, 'changed')],
+    ['Review or unknown', tally(rows, 'review') + tally(rows, 'unknown')],
+    ['Failed', tally(rows, 'failed')],
   ] as const;
   const options = (items: readonly string[]) =>
     items.map((item) => `<option>${h(item)}</option>`).join('');
