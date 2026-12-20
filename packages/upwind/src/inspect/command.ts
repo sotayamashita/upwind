@@ -119,6 +119,26 @@ function progressOf(): Progress {
   });
 }
 
+function reportComparison(
+  path: string,
+  baseline: ReadonlyMap<string, string | undefined> | undefined,
+  answers: readonly (InspectedAnswer | string)[],
+): void {
+  if (baseline === undefined) {
+    return;
+  }
+  const comparison = REQUESTS.map(([request], index) => {
+    const answer = answers[index];
+    const decision = typeof answer === 'string' ? undefined : answer?.edge.decision;
+    const result = compareDelivery(request, baseline.get(request), decision);
+    console.log(
+      printable(`  ${path} — ${request}: ${result.before} → ${result.after} (${result.status})`),
+    );
+    return result;
+  });
+  setJson({ comparison });
+}
+
 /** What `upwind inspect` exits with. */
 export async function runInspect(options: InspectOptions, io: InspectIo = {}): Promise<number> {
   const refused = refusalOfPath(options.path);
@@ -210,20 +230,7 @@ export async function runInspect(options: InspectOptions, io: InspectIo = {}): P
         answers.map((answer) => (typeof answer === 'string' ? { error: answer } : answer)),
       ),
     });
-    if (baseline !== undefined) {
-      const comparison = REQUESTS.map(([request], index) => {
-        const answer = answers[index];
-        const decision = typeof answer === 'string' ? undefined : answer?.edge.decision;
-        const result = compareDelivery(request, baseline.get(request), decision);
-        console.log(
-          printable(
-            `  ${options.path} — ${request}: ${result.before} → ${result.after} (${result.status})`,
-          ),
-        );
-        return result;
-      });
-      setJson({ comparison });
-    }
+    reportComparison(options.path, baseline, answers);
     const unanswered = answers.some((answer) => typeof answer === 'string');
     if (unanswered) {
       recordStage('unanswered');
