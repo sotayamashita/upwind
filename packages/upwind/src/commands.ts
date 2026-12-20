@@ -181,6 +181,49 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
     docs: docsOf('inspect'),
   },
   {
+    name: 'report',
+    section: 'Develop',
+    summary: 'Review delivery, cache and migration evidence',
+    description: 'Inspect a local build or render saved Upwind results.',
+    usage: ['upwind report [directory] [options]'],
+    examples: [
+      ['upwind report > report.html', 'Save an offline report'],
+      ['upwind report --path /pricing --format json', 'Save a measurement for comparison'],
+    ],
+    options: [
+      {
+        long: 'path',
+        value: 'path',
+        repeatable: true,
+        description: 'Inspect this path in the local build',
+      },
+      {
+        long: 'format',
+        value: 'format',
+        description: 'Print html, markdown or json',
+        default: 'html',
+      },
+      {
+        long: 'input',
+        value: 'file',
+        repeatable: true,
+        description: 'Read saved inspect, migrate, preview or report JSON',
+      },
+      {
+        long: 'compare',
+        value: 'file',
+        description: 'Compare against a saved report JSON snapshot',
+      },
+      {
+        long: 'commit',
+        value: 'sha',
+        description: 'Identify the measured revision',
+        advanced: true,
+      },
+    ],
+    docs: 'https://github.com/sotayamashita/upwind/blob/patched/REPORT.md',
+  },
+  {
     name: 'start',
     section: 'Develop',
     summary: 'Serve a Node.js build',

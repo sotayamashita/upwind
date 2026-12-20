@@ -415,6 +415,7 @@ const COMMANDS: ReadonlySet<string> = new Set([
   'inspect',
   'migrate',
   'preview',
+  'report',
   'rollback',
   'start',
 ]);
@@ -485,6 +486,20 @@ async function startRun(command: string | undefined, rest: readonly string[]): P
   );
 }
 
+async function report(rest: readonly string[]): Promise<void> {
+  const command = 'report';
+  const { parseCommandArgs } = await import('./command-args.ts');
+  const args = await orFail(command, () => parseCommandArgs(command, rest), rest);
+  if (args.answer !== undefined) {
+    await answer(args.answer, command);
+    return;
+  }
+  const { takeCredentials } = await import('./deploy/credentials.ts');
+  takeCredentials();
+  const { runReport } = await import('./report/command.ts');
+  process.exitCode = await runReport(args);
+}
+
 async function main(): Promise<void> {
   const argv = process.argv.slice(2);
   const [command, ...rest] = argv;
@@ -500,21 +515,30 @@ async function main(): Promise<void> {
     await answer('version');
     return;
   }
-  if (command === 'build') {
-    await build(rest);
-    return;
-  }
-  if (command === 'preview') {
-    await preview(rest);
-    return;
-  }
-  if (command === 'start') {
-    await start(rest);
-    return;
-  }
-  if (command === 'inspect') {
-    await inspect(rest);
-    return;
+  switch (command) {
+    case 'build': {
+      await build(rest);
+      return;
+    }
+    case 'preview': {
+      await preview(rest);
+      return;
+    }
+    case 'start': {
+      await start(rest);
+      return;
+    }
+    case 'inspect': {
+      await inspect(rest);
+      return;
+    }
+    case 'report': {
+      await report(rest);
+      return;
+    }
+    default: {
+      break;
+    }
   }
   if (command === 'migrate' || command === 'init') {
     await migrate(command, rest);
