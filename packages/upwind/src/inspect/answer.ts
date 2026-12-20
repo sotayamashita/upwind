@@ -1,3 +1,5 @@
+import { MANIFEST_ID_PREFIX_LENGTH } from '@stayingupwind/core/request';
+
 /**
  * How one answer of `upwind inspect` was served, read from what the answer says of itself and of
  * nothing else: its status; Next.js's account of its own cache (`x-nextjs-cache`); the edge's
@@ -72,8 +74,17 @@ function partsOf(raw: string): ReadonlyMap<string, string> {
 
 /** Headers joins fields with ", ". Compact lists can also occur in single-valued tokens. */
 export function hasMultipleEdgeAccounts(raw: string): boolean {
-  // Opaque route and manifest values may contain literal commas.
-  return raw.includes(', ') || /(?:^|;(?:src|reason)=)[^;]*,/u.test(raw);
+  if (raw.includes(', ') || /(?:^|;(?:src|reason)=)[^;]*,/u.test(raw)) {
+    return true;
+  }
+  // Routes and manifest prefixes can contain commas. Count each escaped byte only once.
+  return raw.split(';').some((field) => {
+    if (!field.startsWith('m=') || !field.includes(',')) {
+      return false;
+    }
+    const prefix = field.slice('m='.length).replaceAll(/%[\da-f]{2}/giu, '_');
+    return prefix.length > MANIFEST_ID_PREFIX_LENGTH;
+  });
 }
 
 /** The edge's account of an answer, read from its header alone. */
