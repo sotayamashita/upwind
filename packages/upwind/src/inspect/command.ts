@@ -56,21 +56,26 @@ export interface InspectIo {
   readonly start?: ((options: StackOptions) => Promise<LocalStack>) | undefined;
 }
 
+const RAW_HEADER_PAIR_SIZE = 2;
+
+function responseHeaders(raw: readonly string[]): Headers {
+  const received = new Headers();
+  for (let at = 0; at + RAW_HEADER_PAIR_SIZE <= raw.length; at += RAW_HEADER_PAIR_SIZE) {
+    received.append(raw[at] ?? '', raw[at + 1] ?? '');
+  }
+  return received;
+}
+
 /** Node's fetch overwrites Sec-Fetch-Mode with "cors", even on the navigation probe. */
 async function localGet(url: URL, headers: Readonly<Record<string, string>>, signal: AbortSignal) {
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
     get(url, { headers, signal }, resolve).on('error', reject);
   });
-  const received = new Headers();
-  for (const [key, values] of Object.entries(response.headersDistinct)) {
-    if (values === undefined) {
-      continue;
-    }
-    for (const value of values) {
-      received.append(key, value);
-    }
-  }
-  return { status: response.statusCode ?? 0, headers: received, body: Readable.toWeb(response) };
+  return {
+    status: response.statusCode ?? 0,
+    headers: responseHeaders(response.rawHeaders),
+    body: Readable.toWeb(response),
+  };
 }
 
 /** One request, and its answer read to the end; why there was none, where there was none. */

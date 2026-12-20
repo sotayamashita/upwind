@@ -216,6 +216,7 @@ describe('an inspection', () => {
     const modes: (string | undefined)[] = [];
     const server = createServer((request, response) => {
       modes.push(request.headers['sec-fetch-mode']);
+      response.setHeader('Cache-Control', ['private', 'no-store']);
       response.end();
     });
     server.listen(0, '127.0.0.1');
@@ -234,6 +235,7 @@ describe('an inspection', () => {
 
       expect(code).toBe(0);
       expect(modes).toStrictEqual([undefined, 'navigate']);
+      expect(printed.join('\n')).toContain('cache-control: private, no-store');
     } finally {
       server.close();
     }
