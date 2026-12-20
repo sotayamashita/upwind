@@ -1,5 +1,6 @@
 import { escapeHtml as h, escapeMarkdown as md } from './escape.ts';
 import type { Row, Snapshot } from './model.ts';
+import { displayRows } from './sizes.ts';
 
 const SHORT_SHA = 10;
 
@@ -16,6 +17,10 @@ function heading(report: Snapshot): string {
     .join(' · ');
 }
 
+function observations(report: Snapshot): Row[] {
+  return [...report.rows, ...(report.removedSizes ?? [])];
+}
+
 function tally(rows: readonly Row[], state: Row['state']): number {
   return rows.filter((item) => item.state === state).length;
 }
@@ -25,17 +30,18 @@ function summary(rows: readonly Row[]): string {
 }
 
 export function markdown(report: Snapshot): string {
+  const rows = displayRows(report);
   const lines = [
     '## Upwind deployment report',
     '',
     md(heading(report)),
     '',
-    summary(report.rows),
+    summary(observations(report)),
     '',
     '| Area | Subject | Check | Before | Current | Result | Evidence |',
     '| --- | --- | --- | --- | --- | --- | --- |',
   ];
-  for (const item of report.rows) {
+  for (const item of rows) {
     lines.push(
       `| ${[item.area, item.name, item.check, item.before ?? '—', item.value, item.state, item.detail].map((cell) => md(cell)).join(' | ')} |`,
     );
@@ -75,14 +81,15 @@ summary{cursor:pointer;color:#096c60;font-weight:600}details[open] summary{margi
 `;
 
 export function html(report: Snapshot): string {
-  const { rows } = report;
+  const rows = displayRows(report);
   const areas = [...new Set(rows.map((item) => item.area))];
   const states = [...new Set(rows.map((item) => item.state))];
+  const all = observations(report);
   const counts = [
-    ['Observations', rows.length],
-    ['Changed', tally(rows, 'changed')],
-    ['Review or unknown', tally(rows, 'review') + tally(rows, 'unknown')],
-    ['Failed', tally(rows, 'failed')],
+    ['Observations', all.length],
+    ['Changed', tally(all, 'changed')],
+    ['Review or unknown', tally(all, 'review') + tally(all, 'unknown')],
+    ['Failed', tally(all, 'failed')],
   ] as const;
   const options = (items: readonly string[]) =>
     items.map((item) => `<option>${h(item)}</option>`).join('');
