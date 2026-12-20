@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+
 import type { LocalStack } from '@stayingupwind/local';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -14,6 +17,17 @@ import { projectWith } from './deploy/project.ts';
  */
 
 describe('what an answer says of how it was served', () => {
+  it('suggests a check only when the edge gives evidence for it', () => {
+    expect(edgeAccountOf('static-page;src=kv').advice).toContain('prerender');
+    expect(edgeAccountOf('passthrough;reason=route-not-proved').advice).toContain('upwind build');
+    expect(edgeAccountOf('passthrough;reason=sec-fetch-dest').advice).toContain(
+      'browser navigation',
+    );
+    expect(edgeAccountOf('new-kind')).not.toHaveProperty('advice');
+    expect(edgeAccountOf(null)).not.toHaveProperty('advice');
+    expect(edgeAccountOf('passthrough;reason=unrecognized')).not.toHaveProperty('advice');
+  });
+
   it("reads the edge's decision, reason and source from the edge's own header", () => {
     expect(edgeAccountOf('shell;strategy=s1;src=kv;m=abc;policy=p')).toMatchObject({
       decision: 'shell',
@@ -30,6 +44,7 @@ describe('what an answer says of how it was served', () => {
   it('says unknown where the edge says nothing, or names what this version does not', () => {
     expect(edgeAccountOf(null)).toMatchObject({ decision: 'unknown', source: undefined });
     expect(edgeAccountOf('something-new;src=x').meaning).toMatch(/^unknown/u);
+    expect(edgeAccountOf('constructor').meaning).toMatch(/^unknown/u);
   });
 
   it("never takes Next.js's cache HIT for the edge's", () => {
@@ -194,6 +209,34 @@ describe('an inspection', () => {
       ].filter((pattern) => !pattern.test(said)),
     ).toStrictEqual([]);
     expect(disposed.count).toBe(1);
+  });
+
+  it('sends the navigation metadata all the way to the server', async () => {
+    const { dir, start } = await served();
+    const modes: (string | undefined)[] = [];
+    const server = createServer((request, response) => {
+      modes.push(request.headers['sec-fetch-mode']);
+      response.end();
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    try {
+      const address = server.address();
+      if (address === null || typeof address === 'string') {
+        throw new Error('expected a TCP address');
+      }
+      const stack = await start();
+      stack.url.port = String(address.port);
+      const code = await runInspect(
+        { path: '/', projectDir: dir, envFiles: [], json: false },
+        { start },
+      );
+
+      expect(code).toBe(0);
+      expect(modes).toStrictEqual([undefined, 'navigate']);
+    } finally {
+      server.close();
+    }
   });
 
   it('reads each answer to its last byte without holding it whole', async () => {
