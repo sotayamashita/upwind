@@ -56,12 +56,17 @@ describe('what an answer says of how it was served', () => {
     'static-page;src=kv,passthrough;reason=static-page-bypass',
     'passthrough;reason=static-page-bypass,static-page;src=kv',
     'static-page,passthrough;reason=sec-fetch-mode',
+    'static-page;src=kv;m=6291575e,passthrough;reason=route-not-proved',
   ])('does not diagnose compacted edge accounts in %s', (raw) => {
     const edge = edgeAccountOf(raw);
 
     expect(edge).toMatchObject({ decision: 'unknown', raw });
     expect(edge).not.toHaveProperty('advice');
+  });
+
+  it('preserves commas inside opaque route and manifest values', () => {
     expect(edgeAccountOf('shell;route=/a,b;m=x,y').decision).toBe('shell');
+    expect(edgeAccountOf('static-page;src=kv;m=ab%20d,xyz').decision).toBe('static-page');
   });
 
   it('suggests a comparison without guessing why a static page was bypassed', () => {
