@@ -65,7 +65,7 @@ function placed(scope: string, key: string): string {
   return scope === '' ? key : [scope, key].join('.');
 }
 
-/** What one entry of a list comes to, given where it is and the file it is in. */
+/** What one entry of a list comes to, given where it is and how an id field of it is to be shown. */
 type Reading = (entry: Table, at: string, id: (field: string) => string) => WranglerItem;
 
 /** A placeholder for an account resource's id: where it is, never what it is. */
@@ -111,6 +111,13 @@ const LISTS: readonly (readonly [readonly string[], Reading])[] = [
     (entry, at) => {
       const entrypoint = text(entry['entrypoint']);
       const common = { at, name: text(entry['binding']), kind: 'service' };
+      if (entry['environment'] !== undefined) {
+        return {
+          ...common,
+          readiness: 'manual',
+          note: 'check the target Worker: deploy.bindings cannot select a service environment',
+        };
+      }
       if (entry['props'] !== undefined) {
         // What the Worker is handed as `ctx.props`, which deploy.bindings has no field for. Named,
         // never shown: its values are the project's own.
@@ -219,15 +226,22 @@ function bindingItems(
       binding: { type: 'images' },
     });
   }
-  const variables = Object.keys(tableOf(config['vars']));
-  for (const name of variables) {
+  function variable(name: string, key: string): void {
     items.push({
-      at: placed(scope, 'vars'),
+      at: placed(scope, key),
       name,
       kind: 'var',
       readiness: 'manual',
       note: 'list it in deploy.secrets and set it in the deploy’s environment, or an --env-file; its value is not read here',
     });
+  }
+  const variables = Object.keys(tableOf(config['vars']));
+  for (const name of variables) variable(name, 'vars');
+  const required = tableOf(config['secrets'])['required'];
+  if (ids === 'compare' && Array.isArray(required)) {
+    for (const name of required) {
+      if (typeof name === 'string') variable(name, 'secrets.required');
+    }
   }
   return items;
 }
@@ -449,11 +463,15 @@ export async function wranglerEnvironment(
   const { file, config } = source;
   const env = tableOf(config['env']);
   const named = Object.hasOwn(env, environment) ? env[environment] : undefined;
-  const selected = environment === 'default' ? config : named;
+  const root = environment === 'default';
+  if (root && named !== undefined)
+    throw new Error('Ambiguous Wrangler environment: default also names an env.default section');
+  const selected = root ? config : named;
   if (!isTable(selected)) throw new Error('Unknown Wrangler environment');
+  const scope = root ? '' : `env.${environment}`;
   return [
-    ...bindingItems(file, '', selected, 'compare'),
-    ...workerItems('', selected, 'upwind.config.ts').filter(
+    ...bindingItems(file, scope, selected, 'compare'),
+    ...workerItems(scope, selected, 'upwind.config.ts').filter(
       (item) => item.readiness === 'unsupported',
     ),
   ];

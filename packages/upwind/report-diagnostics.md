@@ -7,7 +7,7 @@ upwind report --environment staging \
   --env-file .env.shared --env-file .env.staging > staging.html
 ```
 
-Use `default` for top-level Wrangler settings, or the name of a section under `env`. Select the Upwind project you plan to deploy. The command reads the project's deploy configuration, which may run code in `upwind.config.ts`. It checks the named Wrangler environment against that one local project. It does not select a Cloudflare environment, inspect an account or change bindings.
+Use `default` for top-level Wrangler settings, or the name of a section under `env`. If the configuration also declares `env.default`, the command rejects the ambiguous name. Select the Upwind project you plan to deploy. The command reads the project's deploy configuration, which may run code in `upwind.config.ts`. It checks the named Wrangler environment against that one local project. It does not select a Cloudflare environment, inspect an account or change bindings.
 
 - A match means that the local declarations agree. It cannot establish that a resource exists or that a token can reach it.
 - A missing binding, different kind or different target needs attention before deploying. Compare the corresponding entries in the two local configurations. The report omits resource IDs and secret values.

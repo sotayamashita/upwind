@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { writeFileSync } from 'node:fs';
+import { appendFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { describe, expect, it, vi } from 'vitest';
@@ -26,6 +26,7 @@ async function fixture() {
     path.join(dir, 'wrangler.jsonc'),
     JSON.stringify({
       hyperdrive: [{ binding: 'DB', id: primary }],
+      secrets: { required: ['TOP_LEVEL_ONLY'] },
       env: {
         staging: {
           hyperdrive: [
@@ -36,6 +37,7 @@ async function fixture() {
           services: [{ binding: 'SERVICE', service: 'service-a' }],
           kv_namespaces: [{ binding: 'STORE', id: primary }],
           vars: { SESSION: 'private' },
+          secrets: { required: ['TOKEN', 'STAGING_ONLY'] },
         },
       },
     }),
@@ -85,11 +87,13 @@ describe('report environment', () => {
         }),
         expect.objectContaining({ name: 'SESSION', value: 'Process' }),
         expect.objectContaining({ name: 'TOKEN', value: 'File 2' }),
+        expect.objectContaining({ name: 'STAGING_ONLY', value: 'Missing', state: 'failed' }),
         expect.objectContaining({ name: 'FIRST', value: 'File 1' }),
       ]),
     );
 
     for (const hidden of [
+      'TOP_LEVEL_ONLY',
       primary,
       backup,
       dir,
@@ -100,6 +104,31 @@ describe('report environment', () => {
       '.env.second',
     ])
       expect(result.stdout).not.toContain(hidden);
+  });
+
+  it('keeps the report readable when config logs and multiple inspections fail early', async () => {
+    const dir = await fixture();
+    appendFileSync(
+      path.join(dir, 'node_modules/@stayingupwind/adapter/index.js'),
+      '\nconsole.log("Loading project settings");\n',
+    );
+    const result = report(
+      dir,
+      '--format=json',
+      '--environment=default',
+      '--path=/',
+      '--path=/pricing',
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('Loading project settings');
+    expect(snapshotOf(JSON.parse(result.stdout)).rows).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ area: 'Run', name: '/', state: 'failed' }),
+        expect.objectContaining({ area: 'Run', name: '/pricing', state: 'failed' }),
+        expect.objectContaining({ name: 'TOP_LEVEL_ONLY', value: 'Missing' }),
+      ]),
+    );
   });
 
   it.each([
@@ -153,6 +182,22 @@ describe('report environment', () => {
     await expect(environmentRows(dir, 'production', [])).rejects.toThrow(/environment/u);
   });
 
+  it('distinguishes a secret and a resource with the same name from a missing binding', async () => {
+    const dir = await fixture();
+    writeFileSync(
+      path.join(dir, 'wrangler.json'),
+      JSON.stringify({ vars: { DB: 'private' }, images: { binding: 'SESSION' } }),
+    );
+    const rows = await environmentRows(dir, 'default', []);
+
+    expect(rows).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'DB', value: 'Different kind', state: 'failed' }),
+        expect.objectContaining({ name: 'SESSION', value: 'Different kind', state: 'failed' }),
+      ]),
+    );
+  });
+
   it('checks each identifier without reporting targets or presuming equality for unsupported settings', async () => {
     const bindings = {
       STORE: { type: 'secrets-store-secret', storeId: primary, secretName: 'top-secret' },
@@ -186,6 +231,32 @@ describe('report environment', () => {
       VENDOR: 'Unverified',
     });
     expect(JSON.stringify(rows)).not.toContain('top-secret');
+  });
+
+  it('identifies the section that supplied the binding', async () => {
+    const rows = await environmentRows(await fixture(), 'staging', []);
+
+    expect(rows.find((item) => item.name === 'DB')?.detail).toContain('env.staging.hyperdrive[0]');
+  });
+
+  it('refuses to silently select the root for an environment also called default', async () => {
+    const dir = await fixture();
+    writeFileSync(path.join(dir, 'wrangler.jsonc'), JSON.stringify({ env: { default: {} } }));
+
+    await expect(environmentRows(dir, 'default', [])).rejects.toThrow(/env\.default/u);
+  });
+
+  it('does not confirm a service when its remote environment is unspecified in Upwind', async () => {
+    const dir = await fixture();
+    writeFileSync(
+      path.join(dir, 'wrangler.jsonc'),
+      JSON.stringify({
+        services: [{ binding: 'SERVICE', service: 'service-a', environment: 'staging' }],
+      }),
+    );
+    const rows = await environmentRows(dir, 'default', []);
+
+    expect(rows.find((item) => item.name === 'SERVICE')?.value).toBe('Unverified');
   });
 
   it('does not print invalid environment files or their paths', async () => {

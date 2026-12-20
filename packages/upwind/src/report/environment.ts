@@ -3,6 +3,7 @@ import { reservedNames, secretSources } from '../deploy/env.ts';
 import { wranglerEnvironment, type WranglerItem } from '../migrate/wrangler.ts';
 import type { Row } from './model.ts';
 
+const DIFFERENT_KIND = 'Different kind';
 const kinds = new Map([
   ['d1_database', 'd1'],
   ['durable_object', 'durable-object'],
@@ -11,16 +12,24 @@ const kinds = new Map([
   ['secrets_store_secret', 'secrets-store-secret'],
 ]);
 
-function compare(item: WranglerItem, settings: DeploySettings): string {
+function compare(
+  item: WranglerItem,
+  settings: DeploySettings,
+  sources: ReadonlyMap<string, string>,
+): string {
   if (item.name === undefined || item.readiness === 'unsupported') return 'Unverified';
   const binding = settings.bindings.find((candidate) => candidate.name === item.name);
   const storage = settings.storage.find((candidate) => candidate.name === item.name);
-  if (binding === undefined && storage === undefined) return 'Missing';
+  if (binding === undefined && storage === undefined)
+    return sources.has(item.name) ? DIFFERENT_KIND : 'Missing';
   if ((binding?.type ?? storage?.kind) !== (kinds.get(item.kind) ?? item.kind))
-    return 'Different kind';
+    return DIFFERENT_KIND;
   if (binding === undefined || item.binding === undefined) return 'Unverified';
   if (Object.values(item.binding).includes('')) return 'Unverified';
-  const fields = Object.entries(binding).filter(([key]) => key !== 'name');
+  // An optional field written as `undefined` (`entrypoint`) is the same binding as one without it.
+  const fields = Object.entries(binding).filter(
+    ([key, value]) => key !== 'name' && value !== undefined,
+  );
   const source = item.binding;
   return fields.length === Object.keys(source).length &&
     fields.every(([key, value]) => source[key] === value)
@@ -28,16 +37,13 @@ function compare(item: WranglerItem, settings: DeploySettings): string {
     : 'Different target';
 }
 
-function state(value: string): Row['state'] {
-  if (
-    value === 'Missing' ||
-    value === 'Different target' ||
-    value === 'Different kind' ||
-    value === 'Invalid'
-  )
-    return 'failed';
-  if (value === 'Unverified') return 'unknown';
-  return 'ok';
+const FAILED = new Set([DIFFERENT_KIND, 'Different target', 'Invalid', 'Missing']);
+
+function row(name: string, check: string, value: string, detail: string): Row {
+  let state: Row['state'] = 'ok';
+  if (FAILED.has(value)) state = 'failed';
+  else if (value === 'Unverified') state = 'unknown';
+  return { area: 'Environment', name, check, value, state, detail };
 }
 
 export async function environmentRows(
@@ -48,7 +54,10 @@ export async function environmentRows(
   const items = await wranglerEnvironment(projectDir, environment);
   let settings: DeploySettings;
   let sources: Map<string, string>;
+  const write = process.stdout.write.bind(process.stdout);
   try {
+    // Project config can log while it loads. Keep stdout for the report alone.
+    process.stdout.write = process.stderr.write.bind(process.stderr);
     settings = await readDeploySettings(projectDir);
     sources = await secretSources({
       files: envFiles,
@@ -60,42 +69,36 @@ export async function environmentRows(
     throw new Error(
       'Cannot read deploy settings or secrets. Check the project adapter, configuration and --env-file arguments.',
     );
+  } finally {
+    process.stdout.write = write;
   }
   const rows: Row[] = [];
   for (const item of items) {
     const name = item.name ?? item.at;
     if (item.kind === 'var') {
-      if (!sources.has(name)) sources.set(name, 'Missing');
+      if (!sources.has(name)) sources.set(name, compare(item, settings, sources));
       continue;
     }
-    const value = compare(item, settings);
-    rows.push({
-      area: 'Environment',
-      name,
-      check: `${environment} · ${item.kind}`,
-      value,
-      state: state(value),
-      detail: `Wrangler ${item.at} compared with the local deploy configuration`,
-    });
+    rows.push(
+      row(
+        name,
+        `${environment} · ${item.kind}`,
+        compare(item, settings, sources),
+        `Wrangler ${item.at} compared with the local deploy configuration`,
+      ),
+    );
   }
   for (const [name, value] of sources) {
-    rows.push({
-      area: 'Environment',
-      name,
-      check: `${environment} · secret`,
-      value,
-      state: state(value),
-      detail: 'Secret source in deploy order. Values are never included.',
-    });
+    rows.push(
+      row(
+        name,
+        `${environment} · secret`,
+        value,
+        'Secret source in deploy order. Values are never included.',
+      ),
+    );
   }
   if (rows.length === 0)
-    rows.push({
-      area: 'Environment',
-      name: environment,
-      check: 'Bindings',
-      value: 'Unverified',
-      state: 'unknown',
-      detail: 'No bindings or secrets to compare',
-    });
+    rows.push(row(environment, 'Bindings', 'Unverified', 'No bindings or secrets to compare'));
   return rows;
 }

@@ -212,10 +212,9 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
       {
         long: 'environment',
         value: 'name',
-        description:
-          'Compare a Wrangler environment with local deploy settings (default for top-level)',
+        description: 'Compare a Wrangler environment (default for top-level)',
       },
-      { ...ENV_FILE, description: 'Read secrets for --environment and local inspection' },
+      { ...ENV_FILE, description: 'Read secrets for --environment and inspect' },
       {
         long: 'compare',
         value: 'file',

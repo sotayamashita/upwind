@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { CommandArgs } from '../command-args.ts';
+import { isRecord } from '../migrate/files.ts';
 import { environmentRows } from './environment.ts';
 import { collect } from './evidence.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
@@ -51,7 +52,9 @@ function localInputs(
       route.includes('#')
     )
       throw new Error('Supply a local path without a query or fragment');
-    inputs.push(measure(['inspect', route, projectDir, ...options]));
+    const result = measure(['inspect', route, projectDir, ...options]);
+    // inspect can fail while reading secrets, before it records the requested path.
+    inputs.push(isRecord(result) ? { path: route, ...result } : result);
   }
   return inputs;
 }
@@ -90,12 +93,14 @@ async function current(args: CommandArgs): Promise<Snapshot> {
     if (commit !== undefined) throw new Error('Cannot replace a saved commit');
     return snapshotOf(inputs[0]);
   }
+  // First, so that an unknown environment is refused before the local measurements run.
+  const environmentItems =
+    environment === undefined ? [] : await environmentRows(projectDir, environment, envFiles);
   if (files.length === 0) {
     inputs.push(...localInputs(projectDir, paths, envFiles));
   }
   const { rows, deploymentId } = collect(inputs);
-  if (environment !== undefined)
-    rows.push(...(await environmentRows(projectDir, environment, envFiles)));
+  rows.push(...environmentItems);
   if (files.length === 0 && rows.every((item) => item.area !== 'Delivery') && paths.length === 0) {
     rows.push({
       area: 'Delivery',
