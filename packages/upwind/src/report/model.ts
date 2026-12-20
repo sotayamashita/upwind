@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 import * as z from '@stayingupwind/core/schema';
 
+import { DECISIONS } from '../inspect/answer.ts';
 import { compareDelivery } from '../inspect/compare.ts';
 
 const rowSchema = z.object({
@@ -16,7 +17,7 @@ const rowSchema = z.object({
 });
 export type Row = z.infer<typeof rowSchema>;
 
-export const snapshotSchema = z.object({
+const snapshotSchema = z.object({
   command: z.literal('report'),
   version: z.literal(1),
   createdAt: z.iso.datetime(),
@@ -31,7 +32,7 @@ function identity(item: Row): string {
   return JSON.stringify([item.area, item.name, item.check]);
 }
 
-export function indexed(rows: readonly Row[]): Map<string, Row> {
+function indexed(rows: readonly Row[]): Map<string, Row> {
   const result = new Map<string, Row>();
   for (const item of rows) {
     const key = identity(item);
@@ -66,7 +67,13 @@ export function compare(current: Snapshot, baseline: Snapshot): Snapshot {
   const previous = indexed(baseline.rows);
   const rows: Row[] = current.rows.map((row) => {
     const item = { ...row, before: undefined };
-    if (item.state === 'changed') item.state = 'ok';
+    // An unknown baseline can leave a known delivery marked unknown.
+    const wasInconclusive =
+      row.before !== undefined &&
+      row.area === 'Delivery' &&
+      row.state === 'unknown' &&
+      Object.hasOwn(DECISIONS, row.value);
+    if (wasInconclusive || item.state === 'changed') item.state = 'ok';
     const prior = previous.get(identity(item));
     if (prior === undefined) return item;
     let state: Row['state'] = item.state;
