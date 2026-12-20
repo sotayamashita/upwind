@@ -91,6 +91,9 @@ function blockerOf(facts: ProjectFacts): string | undefined {
 
 /** What the project brings from Vercel, in a few words. */
 function vercelOf(facts: ProjectFacts): string {
+  if (facts.vercel.invalid.length > 0) {
+    return 'vercel.json needs review';
+  }
   if (!facts.vercel.config) {
     return 'a linked project';
   }
@@ -185,6 +188,20 @@ function remaining(
   wrangler: WranglerReport | undefined,
 ): string[] {
   const steps = [...plan.manual];
+  const { vercel } = facts;
+  if (vercel.invalid.length > 0) {
+    steps.push(
+      `could not count entries in ${vercel.invalid.join(', ')} — check vercel.json before migrating`,
+    );
+  }
+  const rules = (['redirects', 'rewrites', 'headers'] as const)
+    .filter((key) => vercel[key] > 0)
+    .map((key) => `${key} (${String(vercel[key])})`);
+  if (rules.length > 0) {
+    steps.push(
+      `upwind skips these rules in vercel.json: ${rules.join(', ')} — check ${facts.nextConfig?.file ?? 'next.config'} for equivalent rules and add any that are missing`,
+    );
+  }
   const items = wrangler?.items ?? [];
   const snippet = bindingsSnippet(items);
   if (snippet.length > 0) {

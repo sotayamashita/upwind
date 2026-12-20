@@ -682,6 +682,10 @@ and asks nothing.
 
 `--` ends the options: everything after it is the directory, even `--help`.
 
+`upwind migrate` lists how many redirects, rewrites and header rules it finds in `vercel.json`.
+Check each group against `next.config` and add any rules you still need there. The build reads
+these rules from Next.js. Migration leaves both sets of rules untouched.
+
 `upwind migrate` (or `upwind init`) brings an existing Next.js app: it says what it found — the
 Node.js, Next.js, package manager, workspace, scripts, and what Vercel, OpenNext and Wrangler
 configure, each part ready, manual, unsupported or not needed — and the change it would make to

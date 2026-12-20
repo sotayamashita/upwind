@@ -65,6 +65,38 @@ describe('`upwind migrate`', () => {
     vi.restoreAllMocks();
   });
 
+  it.each([
+    '{',
+    'null',
+    '{"redirects":"invalid"}',
+    '{"headers":[null]}',
+    '{"crons":[{}]}',
+    '{"redirects":[{}]}',
+    '{"headers":[{"source":"/","headers":"wrong"}]}',
+  ])('asks for a manual review of malformed vercel.json (%s)', async (text) => {
+    const dir = written({ ...VERCEL, 'vercel.json': text });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    expect(said.join('\n')).toContain('could not count');
+    expect(said.join('\n')).not.toContain('with 0 cron jobs');
+  });
+
+  it('asks for review without following a vercel.json link', async () => {
+    const dir = written(PLAIN);
+    symlinkSync('package.json', path.join(dir, 'vercel.json'));
+    await runMigrate(options(dir, { dryRun: true }));
+
+    expect(said.join('\n')).toContain('could not count');
+  });
+
+  it('skips empty Vercel routing lists', async () => {
+    const dir = written({ ...VERCEL, 'vercel.json': '{"headers":[],"redirects":[]}' });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    expect(said.join('\n')).not.toContain('headers (');
+    expect(said.join('\n')).not.toContain('redirects (');
+  });
+
   it('reads an app and says what it would change, writing nothing on a dry run', async () => {
     const dir = written(PLAIN);
 
@@ -436,6 +468,29 @@ describe('a script rewritten for upwind', () => {
 });
 
 describe('`upwind migrate` on the command line', () => {
+  it('reports Vercel routing counts without printing header values', () => {
+    const rules = {
+      redirects: [
+        { source: '/old', destination: '/hello' },
+        { source: '/former', destination: '/hello' },
+      ],
+      rewrites: [{ source: '/mirror', destination: '/hello' }],
+      headers: [{ source: '/hello', headers: [{ key: 'x-test', value: 'private-value' }] }],
+    };
+    const dir = written({ ...VERCEL, 'vercel.json': JSON.stringify(rules) });
+    const result = spawnSync(process.execPath, [CLI, 'migrate', dir, '--dry-run', '--json'], {
+      encoding: 'utf8',
+      env: { ...process.env, UPWIND_TELEMETRY_DISABLED: '1' },
+    });
+
+    expect(result.status).toBe(0);
+
+    const report = JSON.parse(result.stdout) as { manual: string[] };
+
+    expect(report.manual.join('\n')).toContain('redirects (2), rewrites (1), headers (1)');
+    expect(result.stdout + result.stderr).not.toContain('private-value');
+  });
+
   it('prints one JSON report and writes nothing without --apply; `init` is the same command', () => {
     const dir = written(PLAIN);
     const result = spawnSync(process.execPath, [CLI, 'init', dir, '--json'], {

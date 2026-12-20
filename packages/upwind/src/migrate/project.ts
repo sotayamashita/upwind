@@ -5,6 +5,7 @@ import path from 'node:path';
 import { compareCodeUnits } from '@stayingupwind/core/util';
 
 import { exists, readText } from './files.ts';
+import { vercelCounts, type VercelCounts } from './vercel.ts';
 
 /**
  * What `upwind migrate` reads of a project before it says anything: its manifest and scripts, the
@@ -50,7 +51,7 @@ export interface ProjectFacts {
   };
   readonly scripts: Readonly<Record<string, string>>;
   readonly installed: { readonly upwind: string | undefined; readonly adapter: string | undefined };
-  readonly vercel: { readonly config: boolean; readonly crons: number; readonly linked: boolean };
+  readonly vercel: VercelCounts & { readonly linked: boolean };
   readonly openNext: {
     readonly dependency: boolean;
     readonly config: string | undefined;
@@ -511,19 +512,8 @@ async function nodeAsked(
 
 /** What the project brings from Vercel: its file, its cron jobs, a linked project. */
 async function vercelOf(projectDir: string): Promise<ProjectFacts['vercel']> {
-  const text = await readText(path.join(projectDir, 'vercel.json'));
-  let crons = 0;
-  if (text !== undefined) {
-    try {
-      const value: unknown = JSON.parse(text);
-      crons = isRecord(value) && Array.isArray(value['crons']) ? value['crons'].length : 0;
-    } catch {
-      // A vercel.json that does not parse holds no cron job this can count.
-    }
-  }
   return {
-    config: text !== undefined,
-    crons,
+    ...(await vercelCounts(path.join(projectDir, 'vercel.json'))),
     linked: await exists(path.join(projectDir, '.vercel')),
   };
 }
