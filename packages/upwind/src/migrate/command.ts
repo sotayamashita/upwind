@@ -95,9 +95,17 @@ function cronJobs(count: number): string {
   return `${String(count)} cron ${count === SINGLE_CRON_JOB ? 'job' : 'jobs'}`;
 }
 
-function cronReview({ upwindConfig, vercel }: ProjectFacts): string | undefined {
-  if (upwindConfig === undefined || vercel.crons === 0) {
+function cronReview(
+  { upwindConfig, vercel }: ProjectFacts,
+  suggestsConfig: boolean,
+): string | undefined {
+  if (vercel.crons === 0) {
     return undefined;
+  }
+  if (upwindConfig === undefined) {
+    return suggestsConfig
+      ? `before creating upwind.config.ts, review the ${cronJobs(vercel.crons)} in vercel.json and copy any jobs you need — the new file takes precedence`
+      : undefined;
   }
   return `upwind reads ${upwindConfig} instead of vercel.json — review the ${cronJobs(vercel.crons)} in vercel.json and copy any missing jobs to ${upwindConfig}`;
 }
@@ -155,11 +163,20 @@ function sayWrangler(report: WranglerReport): void {
   }
 }
 
-/** The `deploy.bindings` entries the ready items would be, as they are written in upwind.config.ts. */
-function bindingsSnippet(items: readonly WranglerItem[]): string[] {
+/** The `deploy.bindings` entries the ready items would be, in the project’s config format. */
+function bindingsSnippet(items: readonly WranglerItem[], configFile: string | undefined): string[] {
   const ready = items.filter((item) => item.readiness === 'ready' && item.binding !== undefined);
   if (ready.length === 0) {
     return [];
+  }
+  if (configFile !== undefined && configFile !== 'upwind.config.ts') {
+    const entries = ready.map(
+      (item) => `${JSON.stringify(item.name ?? 'BINDING')}: ${JSON.stringify(item.binding)}`,
+    );
+    return [
+      `add to deploy.bindings in ${configFile}, with each id from where it says:`,
+      `  { ${entries.join(', ')} }`,
+    ];
   }
   return [
     'add to upwind.config.ts, with each id from where it says:',
@@ -198,7 +215,7 @@ function remaining(
 ): string[] {
   const steps = [...plan.manual];
   const items = wrangler?.items ?? [];
-  const snippet = bindingsSnippet(items);
+  const snippet = bindingsSnippet(items, facts.upwindConfig);
   if (snippet.length > 0) {
     steps.push(snippet.join('\n     '));
   }
@@ -209,7 +226,10 @@ function remaining(
       steps.push(`${file} ${named}: ${item.note}`);
     }
   }
-  const review = cronReview(facts);
+  const review = cronReview(
+    facts,
+    snippet.length > 0 || items.some((item) => item.kind === 'cron'),
+  );
   if (review !== undefined) {
     steps.push(review);
   }
@@ -361,7 +381,7 @@ export async function runMigrate(options: MigrateOptions, io: MigrateIo = {}): P
     complain(`upwind: ${blocked}; nothing was changed`);
     return 1;
   }
-  const wranglerRead = await readWrangler(options.projectDir);
+  const wranglerRead = await readWrangler(options.projectDir, facts.upwindConfig);
   if (wranglerRead !== undefined && 'why' in wranglerRead) {
     recordStage('wrangler-unread');
     setJson({ blocked: wranglerRead.why });

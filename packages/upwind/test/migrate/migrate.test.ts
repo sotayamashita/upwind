@@ -269,6 +269,37 @@ describe('`upwind migrate`', () => {
     expect(out).toContain('review the 1 cron job in vercel.json');
   });
 
+  it.each([
+    { hyperdrive: [{ binding: 'DB', id: 'example' }] },
+    { triggers: { crons: ['0 3 * * *'] } },
+  ])('warns before a suggested Wrangler migration shadows Vercel jobs (%j)', async (wrangler) => {
+    const dir = written({ ...VERCEL, 'wrangler.jsonc': JSON.stringify(wrangler) });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    expect(said.join('\n')).toContain('before creating upwind.config.ts');
+    expect(said.join('\n')).toContain('review the 2 cron jobs in vercel.json');
+  });
+
+  it.each(['upwind.jsonc', 'upwind.json'])('keeps Wrangler instructions in %s', async (file) => {
+    const dir = written({
+      ...VERCEL,
+      [file]: '{}',
+      'wrangler.jsonc': JSON.stringify({
+        hyperdrive: [{ binding: 'DB', id: 'example' }],
+        triggers: { crons: ['0 3 * * *'] },
+      }),
+    });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    const out = said.join('\n');
+
+    expect(out).toContain(`deploy.bindings in ${file}`);
+    expect(out).toContain(`cron job in ${file}`);
+    expect(out).not.toContain('upwind.config.ts');
+    expect(out).not.toContain('export default');
+    expect(out).toContain('"DB"');
+  });
+
   it('has no cron task to review when vercel.json has none', async () => {
     const dir = written({ ...VERCEL, 'vercel.json': '{}', 'upwind.json': '{}' });
     await runMigrate(options(dir, { dryRun: true }));

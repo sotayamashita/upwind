@@ -262,7 +262,7 @@ function entryItem(scope: string, main: string): WranglerItem {
 }
 
 /** The parts of a Worker's own configuration — its entry, its schedule, its assets. */
-function workerItems(scope: string, config: Table): WranglerItem[] {
+function workerItems(scope: string, config: Table, configFile: string): WranglerItem[] {
   const items: WranglerItem[] = [];
   const main = text(config['main']);
   if (main !== undefined) {
@@ -275,7 +275,7 @@ function workerItems(scope: string, config: Table): WranglerItem[] {
       name: undefined,
       kind: 'cron',
       readiness: 'manual',
-      note: 'declare each as a cron job in upwind.config.ts (`crons`): upwind sends it to a route as an authenticated GET, not to a scheduled() handler',
+      note: `declare each as a cron job in ${configFile} (\`crons\`): upwind sends it to a route as an authenticated GET, not to a scheduled() handler`,
     });
   }
   if (isTable(config['assets'])) {
@@ -363,13 +363,13 @@ function ofEnvironment(item: WranglerItem): WranglerItem {
 }
 
 /** Every item of the configuration, its environments' after its own. */
-function itemsOf(file: string, config: Table): WranglerItem[] {
-  const items = [...workerItems('', config), ...bindingItems(file, '', config)];
+function itemsOf(file: string, config: Table, configFile: string): WranglerItem[] {
+  const items = [...workerItems('', config, configFile), ...bindingItems(file, '', config)];
   const environments = Object.entries(tableOf(config['env']));
   for (const [environment, settings] of environments) {
     const scope = `env.${environment}`;
     const table = tableOf(settings);
-    const own = [...workerItems(scope, table), ...bindingItems(file, scope, table)];
+    const own = [...workerItems(scope, table, configFile), ...bindingItems(file, scope, table)];
     items.push(...own.map((item) => ofEnvironment(item)));
   }
   return items.map((item) => heldToDeploy(item));
@@ -395,6 +395,7 @@ function unreadable(error: unknown): string {
  */
 export async function readWrangler(
   projectDir: string,
+  configFile = 'upwind.config.ts',
 ): Promise<{ readonly report: WranglerReport } | { readonly why: string } | undefined> {
   for (const file of WRANGLER_FILES) {
     let source: string;
@@ -412,7 +413,7 @@ export async function readWrangler(
     if ('why' in read) {
       return { why: `${file}: ${read.why}` };
     }
-    return { report: { file, items: itemsOf(file, read.config) } };
+    return { report: { file, items: itemsOf(file, read.config, configFile) } };
   }
   return undefined;
 }
