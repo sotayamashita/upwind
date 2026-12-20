@@ -104,6 +104,12 @@ function partsOf(raw: string): ReadonlyMap<string, string> {
   return parts;
 }
 
+/** Headers joins fields with ", ". Compact lists can also occur in single-valued tokens. */
+export function hasMultipleEdgeAccounts(raw: string): boolean {
+  // Opaque route and manifest values may contain literal commas.
+  return raw.includes(', ') || /(?:^|;(?:src|reason)=)[^;]*,/u.test(raw);
+}
+
 /** The edge's account of an answer, read from its header alone. */
 export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
   if (raw === null || raw === undefined || raw.trim() === '') {
@@ -115,8 +121,7 @@ export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
       raw: undefined,
     };
   }
-  // Headers joins repeated fields with a comma and space. A bare comma can occur in a route.
-  if (raw.includes(', ')) {
+  if (hasMultipleEdgeAccounts(raw)) {
     return {
       decision: 'unknown',
       meaning: 'unknown: the answer carries multiple edge accounts',

@@ -52,6 +52,18 @@ describe('what an answer says of how it was served', () => {
     expect(edgeAccountOf('shell;route=/a,b').decision).toBe('shell');
   });
 
+  it.each([
+    'static-page;src=kv,passthrough;reason=static-page-bypass',
+    'passthrough;reason=static-page-bypass,static-page;src=kv',
+    'static-page,passthrough;reason=sec-fetch-mode',
+  ])('does not diagnose compacted edge accounts in %s', (raw) => {
+    const edge = edgeAccountOf(raw);
+
+    expect(edge).toMatchObject({ decision: 'unknown', raw });
+    expect(edge).not.toHaveProperty('advice');
+    expect(edgeAccountOf('shell;route=/a,b;m=x,y').decision).toBe('shell');
+  });
+
   it('suggests a comparison without guessing why a static page was bypassed', () => {
     const edge = edgeAccountOf('passthrough;reason=static-page-bypass');
 
