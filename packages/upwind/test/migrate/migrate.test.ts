@@ -255,6 +255,20 @@ describe('`upwind migrate`', () => {
     },
   );
 
+  it('uses the singular in both the summary and the review step for one cron job', async () => {
+    const dir = written({
+      ...VERCEL,
+      'vercel.json': '{"crons":[{"path":"/api/daily","schedule":"0 0 * * *"}]}',
+      'upwind.json': '{}',
+    });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    const out = said.join('\n');
+
+    expect(out).toContain('with 1 cron job, kept as it is');
+    expect(out).toContain('review the 1 cron job in vercel.json');
+  });
+
   it('has no cron task to review when vercel.json has none', async () => {
     const dir = written({ ...VERCEL, 'vercel.json': '{}', 'upwind.json': '{}' });
     await runMigrate(options(dir, { dryRun: true }));
