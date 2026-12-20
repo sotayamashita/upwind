@@ -952,7 +952,10 @@ describe('a regeneration the edge asked for, followed', () => {
     vi.advanceTimersByTime(800);
     await Promise.resolve();
 
-    expect(claimBackgroundRecord(test.edge.runtime, RECORD_KEY)).toBeUndefined();
+    expect(
+      claimBackgroundRecord(test.edge.runtime, RECORD_KEY),
+      'the follow-up claims its read slot one microtask after its timer fires; if claiming now takes more, await that many before this check',
+    ).toBeUndefined();
     expect(test.currentRecord).not.toHaveBeenCalled();
 
     vi.setSystemTime(T0 + 4001);
