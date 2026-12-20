@@ -6,6 +6,7 @@ import type { CommandArgs } from '../command-args.ts';
 import { collect } from './evidence.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
+import { sizeRows } from './sizes.ts';
 
 const MAX_OUTPUT_BYTES = 16_777_216;
 
@@ -64,8 +65,8 @@ async function current(args: CommandArgs): Promise<Snapshot> {
   const commit = args.value('commit');
   if (commit !== undefined && !/^[a-f0-9]{7,64}$/u.test(commit))
     throw new Error('Expected a Git commit ID');
-  if (files.length > 0 && (paths.length > 0 || args.positionals.length > 0))
-    throw new Error('Use --input without a directory or --path');
+  if (files.length > 0 && (paths.length > 0 || args.positionals.length > 0 || args.flag('sizes')))
+    throw new Error('Use --input without a directory, --path or --sizes');
   const projectDir = path.resolve(directory);
   const inputs = await Promise.all(files.map((file) => readJson(file)));
   if (inputs.length === 1 && saved(inputs[0])) {
@@ -86,6 +87,7 @@ async function current(args: CommandArgs): Promise<Snapshot> {
       detail: 'Run upwind build before inspecting routes.',
     });
   }
+  if (args.flag('sizes')) rows.push(...(await sizeRows(projectDir)));
   return snapshotOf({
     command: 'report',
     version: 1,

@@ -13,6 +13,7 @@ const rowSchema = z.object({
   state: z.enum(['ok', 'review', 'failed', 'unknown', 'changed']),
   nextCache: z.string().optional(),
   before: z.string().optional(),
+  deltaBytes: z.number().int().optional(),
 });
 export type Row = z.infer<typeof rowSchema>;
 
@@ -24,6 +25,7 @@ export const snapshotSchema = z.object({
   deploymentId: z.string().optional(),
   baseCommit: z.string().nullable().optional(),
   rows: z.array(rowSchema).min(1),
+  removedSizes: z.array(rowSchema).optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
@@ -55,6 +57,20 @@ export function snapshotOf(value: unknown): Snapshot {
   const parsed = snapshotSchema.safeParse(value);
   if (!parsed.success) throw new Error('Expected an Upwind report snapshot (version 1)');
   indexed(parsed.data.rows);
+  const sizes = parsed.data.rows.filter((item) => item.area === 'Size');
+  const functions = new Set(
+    sizes.filter((item) => item.check === 'Function').map((item) => item.name),
+  );
+  for (const row of sizes) {
+    if (
+      !functions.has(row.name) ||
+      (row.check !== 'Function' && !row.check.startsWith('Module ')) ||
+      !/^\d+$/u.test(row.value) ||
+      !Number.isSafeInteger(Number(row.value))
+    ) {
+      throw new Error('Expected Function and module byte counts in size report');
+    }
+  }
   return parsed.data;
 }
 
@@ -64,10 +80,22 @@ export async function readSnapshot(file: string): Promise<Snapshot> {
 
 export function compare(current: Snapshot, baseline: Snapshot): Snapshot {
   const previous = indexed(baseline.rows);
+  const compareSizes = [baseline, current].every((snapshot) =>
+    snapshot.rows.some((row) => row.area === 'Size' && row.check === 'Function'),
+  );
   const rows: Row[] = current.rows.map((row) => {
-    const item = { ...row, before: undefined };
+    const item = { ...row, before: undefined, deltaBytes: undefined };
     if (item.state === 'changed') item.state = 'ok';
     const prior = previous.get(identity(item));
+    if (compareSizes && item.area === 'Size') {
+      previous.delete(identity(item));
+      return {
+        ...item,
+        before: prior?.value,
+        deltaBytes: Number(item.value) - Number(prior?.value ?? 0),
+        state: prior?.value === item.value ? item.state : 'changed',
+      };
+    }
     if (prior === undefined) return item;
     let state: Row['state'] = item.state;
     if (state === 'ok' && prior.value !== item.value) state = 'changed';
@@ -79,5 +107,23 @@ export function compare(current: Snapshot, baseline: Snapshot): Snapshot {
       state = 'unknown';
     return { ...item, before: prior.value, state };
   });
-  return { ...current, baseCommit: baseline.commit, rows };
+  const removedSizes: Row[] = [];
+  if (compareSizes) {
+    for (const prior of previous.values()) {
+      if (prior.area === 'Size')
+        removedSizes.push({
+          ...prior,
+          before: prior.value,
+          value: 'Removed',
+          deltaBytes: -Number(prior.value),
+          state: 'changed',
+        });
+    }
+  }
+  return {
+    ...current,
+    baseCommit: baseline.commit,
+    rows,
+    removedSizes: removedSizes.length > 0 ? removedSizes : undefined,
+  };
 }

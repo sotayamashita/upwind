@@ -198,6 +198,10 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         description: 'Inspect this path in the local build',
       },
       {
+        long: 'sizes',
+        description: 'Include uncompressed Function and module sizes from a local build',
+      },
+      {
         long: 'format',
         value: 'format',
         description: 'Print html, markdown or json',
