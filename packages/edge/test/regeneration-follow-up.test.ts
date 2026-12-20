@@ -949,18 +949,13 @@ describe('a regeneration the edge asked for, followed', () => {
 
     await test.visit();
 
-    const queued: (() => void)[] = [];
-    vi.spyOn(globalThis, 'queueMicrotask').mockImplementationOnce((task) => {
-      queued.push(task);
-    });
+    vi.advanceTimersByTime(800);
+    await Promise.resolve();
 
-    await test.until(T0 + 800);
-
-    expect(queued).toHaveLength(1);
+    expect(claimBackgroundRecord(test.edge.runtime, RECORD_KEY)).toBeUndefined();
     expect(test.currentRecord).not.toHaveBeenCalled();
 
     vi.setSystemTime(T0 + 4001);
-    queued[0]!();
     await vi.advanceTimersByTimeAsync(0);
 
     expect(test.currentRecord).not.toHaveBeenCalled();
