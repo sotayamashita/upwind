@@ -280,6 +280,27 @@ describe('`upwind migrate`', () => {
     expect(said.join('\n')).toContain('review the 2 cron jobs in vercel.json');
   });
 
+  it.each(['JUICE-BOX', '9DB', 'X'.repeat(65)])(
+    'keeps an invalid binding name out of the example: %s',
+    async (binding) => {
+      const dir = written({
+        ...VERCEL,
+        'wrangler.jsonc': JSON.stringify({
+          services: [
+            { binding, service: 'press' },
+            { binding: 'GOOD', service: 'maker' },
+          ],
+        }),
+      });
+      await runMigrate(options(dir, { dryRun: true }));
+      const out = said.join('\n');
+
+      expect(out).toContain(`${binding}: rename`);
+      expect(out).not.toContain('"service":"press"');
+      expect(out).toContain('GOOD: {"type":"service","service":"maker"}');
+    },
+  );
+
   it.each(['upwind.jsonc', 'upwind.json'])('keeps Wrangler instructions in %s', async (file) => {
     const dir = written({
       ...VERCEL,

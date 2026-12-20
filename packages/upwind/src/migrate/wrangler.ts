@@ -324,6 +324,9 @@ function parsed(
     : { config: value };
 }
 
+// Matches deploy.bindings in the adapter's project-config.ts.
+const BINDING_NAME = /^[A-Za-z_$][\w$]{0,63}$/u;
+
 /** Whether a kind of binding is one `deploy.bindings` takes. */
 export function boundByDeploy(kind: string): boolean {
   return (EXISTING_BINDING_KINDS as readonly string[]).includes(kind);
@@ -334,8 +337,19 @@ export function boundByDeploy(kind: string): boolean {
  * kinds a deploy binds (`EXISTING_BINDING_KINDS`), never to a list of its own that could say more.
  */
 function heldToDeploy(item: WranglerItem): WranglerItem {
+  if (item.readiness !== 'ready') {
+    return item;
+  }
+  if (item.name === undefined || !BINDING_NAME.test(item.name)) {
+    return {
+      ...item,
+      readiness: 'manual',
+      note: 'rename the binding and update its references: use 1–64 ASCII letters, digits, _ or $, starting with a letter, _ or $',
+      binding: undefined,
+    };
+  }
   const type = item.binding?.['type'];
-  if (item.readiness !== 'ready' || (type !== undefined && boundByDeploy(type))) {
+  if (type !== undefined && boundByDeploy(type)) {
     return item;
   }
   return {
