@@ -21,6 +21,7 @@ export interface EdgeAccount {
   readonly decision: string;
   /** What that is, in words; `unknown` where the edge did not say. */
   readonly meaning: string;
+  readonly advice?: string;
   /** Why, where the edge said (`reason=`). */
   readonly reason: string | undefined;
   /** Where the edge read what it served from, where it said (`src=`). */
@@ -58,6 +59,21 @@ const DECISIONS: Readonly<Record<string, string>> = {
   error: 'answered with an error of its own',
 };
 
+function adviceFor(decision: string, reason: string | undefined): string | undefined {
+  if (decision === 'static-page') {
+    return 'The edge served the stored page. For stale content, check the prerender and its revalidation settings.';
+  }
+  if (decision === 'passthrough') {
+    if (reason === 'sec-fetch-dest' || reason === 'sec-fetch-mode') {
+      return 'The request lacked top-level navigation metadata. Compare the browser navigation GET before changing cache settings.';
+    }
+    if (reason === 'route-not-proved') {
+      return 'The edge found no eligible document for this path. Check the route in `upwind build` for prerendering or request-time rendering.';
+    }
+  }
+  return undefined;
+}
+
 /** Each `key=value` part of the edge's header after its first, by key. */
 function partsOf(raw: string): ReadonlyMap<string, string> {
   const parts = new Map<string, string>();
@@ -83,10 +99,15 @@ export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
   }
   const decision = raw.split(';', 1)[0]?.trim() ?? '';
   const parts = partsOf(raw);
+  const reason = parts.get('reason');
+  const advice = adviceFor(decision, reason);
   return {
     decision: decision === '' ? 'unknown' : decision,
-    meaning: DECISIONS[decision] ?? 'unknown: a decision this version of upwind does not name',
-    reason: parts.get('reason'),
+    meaning:
+      (Object.hasOwn(DECISIONS, decision) ? DECISIONS[decision] : undefined) ??
+      'unknown: a decision this version of upwind does not name',
+    reason,
+    ...(advice !== undefined && { advice }),
     source: parts.get('src'),
     raw,
   };
@@ -125,6 +146,9 @@ export function describeAnswer(answer: InspectedAnswer): string[] {
     `  edge reason: ${edge.reason ?? 'unknown'}`,
     `  edge cache source: ${edge.source ?? 'unknown'}`,
   ];
+  if (edge.advice !== undefined) {
+    lines.push(`  next check: ${edge.advice}`);
+  }
   if (answer.cacheControl !== undefined) {
     lines.push(`  cache-control: ${answer.cacheControl}`);
   }

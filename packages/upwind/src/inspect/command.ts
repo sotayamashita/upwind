@@ -1,3 +1,6 @@
+import { get, type IncomingMessage } from 'node:http';
+import { Readable } from 'node:stream';
+
 import {
   type LocalStack,
   startStack,
@@ -52,20 +55,37 @@ export interface InspectIo {
   readonly start?: ((options: StackOptions) => Promise<LocalStack>) | undefined;
 }
 
+/** Node's fetch overwrites Sec-Fetch-Mode with "cors", even on the navigation probe. */
+async function localGet(url: URL, headers: Readonly<Record<string, string>>, signal: AbortSignal) {
+  const response = await new Promise<IncomingMessage>((resolve, reject) => {
+    get(url, { headers, signal }, resolve).on('error', reject);
+  });
+  const received = new Headers();
+  for (const [key, values] of Object.entries(response.headersDistinct)) {
+    if (values === undefined) {
+      continue;
+    }
+    for (const value of values) {
+      received.append(key, value);
+    }
+  }
+  return { status: response.statusCode ?? 0, headers: received, body: Readable.toWeb(response) };
+}
+
 /** One request, and its answer read to the end; why there was none, where there was none. */
 async function ask(
   url: URL,
   request: readonly [string, Readonly<Record<string, string>>],
-  send: typeof fetch,
+  send: typeof fetch | undefined,
 ): Promise<InspectedAnswer | string> {
   const [name, headers] = request;
   const started = performance.now();
   try {
-    const response = await send(url, {
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(ANSWER_MS),
-    });
+    const signal = AbortSignal.timeout(ANSWER_MS);
+    const response =
+      send === undefined
+        ? await localGet(url, headers, signal)
+        : await send(url, { headers, redirect: 'manual', signal });
     const headersMs = performance.now() - started;
     // Read to its last byte, each chunk let go as it comes: how long the whole answer took is what
     // is said, and a large file is never held whole.
@@ -155,7 +175,7 @@ export async function runInspect(options: InspectOptions, io: InspectIo = {}): P
     const answers: (InspectedAnswer | string)[] = [];
     for (const request of REQUESTS) {
       progress.phase(`asking ${options.path} — ${request[0]}`);
-      answers.push(await ask(url, request, io.fetch ?? fetch));
+      answers.push(await ask(url, request, io.fetch));
     }
     progress.stop();
     console.log(
