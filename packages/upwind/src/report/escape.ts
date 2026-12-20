@@ -1,5 +1,7 @@
+import { printable } from '../printable.ts';
+
 export function escapeHtml(value: string): string {
-  return value
+  return printable(value)
     .replaceAll('&', '&amp;')
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;')

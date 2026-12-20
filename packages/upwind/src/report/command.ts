@@ -3,11 +3,19 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { CommandArgs } from '../command-args.ts';
+import { BUNDLE_PATH } from '../deploy/preflight.ts';
+import { refusalOfPath } from '../inspect/answer.ts';
+import { isRecord } from '../migrate/files.ts';
 import { collect } from './evidence.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
 
 const MAX_OUTPUT_BYTES = 16_777_216;
+const FORMATTERS = new Map<string, (report: Snapshot) => string>([
+  ['html', html],
+  ['json', (report) => JSON.stringify(report, null, 2)],
+  ['markdown', markdown],
+]);
 
 function measure(args: string[]): unknown {
   const cli = process.argv[1];
@@ -33,21 +41,28 @@ function revision(directory: string): string | null {
   return git.status === 0 ? git.stdout.trim() : null;
 }
 
+function built(projectDir: string): boolean {
+  return existsSync(path.join(projectDir, BUNDLE_PATH));
+}
+
+/** An inspection that stops before it asks names no path, so two of them would be one entry. */
+function inspected(route: string, projectDir: string): unknown {
+  const result = measure(['inspect', route, projectDir]);
+  return isRecord(result) ? { path: route, ...result } : result;
+}
+
 function localInputs(projectDir: string, paths: readonly string[]): unknown[] {
-  const inputs = [measure(['migrate', '--dry-run', projectDir])];
-  const built = existsSync(path.join(projectDir, '.arkor/bundle.json'));
-  const routes = built && paths.length === 0 ? ['/'] : paths;
-  for (const route of routes) {
-    if (
-      !route.startsWith('/') ||
-      route.startsWith('//') ||
-      route.includes('?') ||
-      route.includes('#')
+  if (
+    paths.some(
+      (route) => refusalOfPath(route) !== undefined || route.includes('?') || route.includes('#'),
     )
-      throw new Error('Supply a local path without a query or fragment');
-    inputs.push(measure(['inspect', route, projectDir]));
-  }
-  return inputs;
+  )
+    throw new Error('Supply a local path without a query or fragment');
+  const routes = built(projectDir) && paths.length === 0 ? ['/'] : paths;
+  return [
+    measure(['migrate', '--dry-run', projectDir]),
+    ...routes.map((route) => inspected(route, projectDir)),
+  ];
 }
 
 function saved(value: unknown): boolean {
@@ -61,6 +76,7 @@ async function current(args: CommandArgs): Promise<Snapshot> {
   if (rest.length > 0) throw new Error('Expected at most one project directory');
   const files = args.values('input');
   const paths = args.values('path');
+  const local = files.length === 0;
   const commit = args.value('commit');
   if (commit !== undefined && !/^[a-f0-9]{7,64}$/u.test(commit))
     throw new Error('Expected a Git commit ID');
@@ -72,11 +88,11 @@ async function current(args: CommandArgs): Promise<Snapshot> {
     if (commit !== undefined) throw new Error('Cannot replace a saved commit');
     return snapshotOf(inputs[0]);
   }
-  if (files.length === 0) {
+  if (local) {
     inputs.push(...localInputs(projectDir, paths));
   }
   const { rows, deploymentId } = collect(inputs);
-  if (files.length === 0 && rows.every((item) => item.area !== 'Delivery') && paths.length === 0) {
+  if (local && paths.length === 0 && !built(projectDir)) {
     rows.push({
       area: 'Delivery',
       name: 'Local build',
@@ -90,26 +106,19 @@ async function current(args: CommandArgs): Promise<Snapshot> {
     command: 'report',
     version: 1,
     createdAt: new Date().toISOString(),
-    commit: commit ?? (files.length === 0 ? revision(projectDir) : null),
+    commit: commit ?? (local ? revision(projectDir) : null),
     deploymentId,
     rows,
   });
 }
 
 export async function runReport(args: CommandArgs): Promise<number> {
-  const format = args.value('format') ?? 'html';
-  if (!['html', 'json', 'markdown'].includes(format))
-    throw new Error('Expected --format html, markdown or json');
+  const formatter = FORMATTERS.get(args.value('format') ?? 'html');
+  if (formatter === undefined) throw new Error('Expected --format html, markdown or json');
   const file = args.value('compare');
   const baseline = file === undefined ? undefined : await readSnapshot(file);
   const measured = await current(args);
   const report = baseline === undefined ? measured : compare(measured, baseline);
-  const formatters: Readonly<Record<string, (value: Snapshot) => string>> = {
-    html,
-    markdown,
-    json: (value) => JSON.stringify(value, null, 2),
-  };
-  const output = (formatters[format] ?? html)(report);
-  process.stdout.write(`${output}\n`);
+  process.stdout.write(`${formatter(report)}\n`);
   return report.rows.some((item) => item.state === 'failed') ? 1 : 0;
 }
