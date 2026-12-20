@@ -309,14 +309,18 @@ function regenerationsAsked(): (string | undefined)[] {
 }
 
 /**
- * Yield until a read holds the entry's slot. A slot found free is given back at once, so the read
- * can still take it; and a read checks its deadline a turn after it claims, so that check is still
- * to come when this returns.
+ * Yield until a read holds the entry's slot, then run `then` in the turn that finds it held. A slot
+ * found free is given back at once, so the read can still take it; and a read checks its deadline at
+ * least a turn after it claims, so `then` comes before that check. Returning first would not do: the
+ * caller resumes a turn later, after a read that waits a single turn has made its check.
  */
-async function untilReadHolds(edge: EdgeContext, key: string): Promise<void> {
+async function whenReadHolds(edge: EdgeContext, key: string, then: () => void): Promise<void> {
   for (let turn = 0; turn < CLAIM_TURNS; turn += 1) {
     const free = claimBackgroundRecord(edge.runtime, key);
-    if (free === undefined) return;
+    if (free === undefined) {
+      then();
+      return;
+    }
     free();
     await Promise.resolve();
   }
@@ -972,11 +976,11 @@ describe('a regeneration the edge asked for, followed', () => {
     await test.visit();
 
     vi.advanceTimersByTime(800);
-    await untilReadHolds(test.edge, RECORD_KEY);
+    await whenReadHolds(test.edge, RECORD_KEY, () => {
+      expect(test.currentRecord).not.toHaveBeenCalled();
 
-    expect(test.currentRecord).not.toHaveBeenCalled();
-
-    vi.setSystemTime(T0 + 4001);
+      vi.setSystemTime(T0 + 4001);
+    });
     await vi.advanceTimersByTimeAsync(0);
 
     expect(test.currentRecord).not.toHaveBeenCalled();
