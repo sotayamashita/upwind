@@ -177,14 +177,8 @@ function sayEdits(edits: readonly FileEdit[]): void {
   }
 }
 
-/** What is left once the edits are made: the person's steps, and the checks that say it is done. */
-function remaining(
-  facts: ProjectFacts,
-  plan: EditPlan,
-  wrangler: WranglerReport | undefined,
-): string[] {
-  const steps = [...plan.manual];
-  const { vercel } = facts;
+function vercelSteps({ vercel, nextConfig }: ProjectFacts): string[] {
+  const steps: string[] = [];
   if (vercel.invalid.length > 0) {
     steps.push(
       `could not count entries in ${vercel.invalid.join(', ')} — check vercel.json before migrating`,
@@ -193,11 +187,22 @@ function remaining(
   const rules = (['redirects', 'rewrites', 'headers'] as const)
     .filter((key) => vercel[key] > 0)
     .map((key) => `${key} (${String(vercel[key])})`);
-  if (rules.length > 0) {
-    steps.push(
-      `upwind skips these rules in vercel.json: ${rules.join(', ')} — check ${facts.nextConfig?.file ?? 'next.config'} for equivalent rules and add any that are missing`,
-    );
+  if (rules.length === 0) {
+    return steps;
   }
+  steps.push(
+    `upwind skips these rules in vercel.json: ${rules.join(', ')} — check ${nextConfig?.file ?? 'next.config'} for equivalent rules and add any that are missing`,
+  );
+  return steps;
+}
+
+/** What is left once the edits are made: the person's steps, and the checks that say it is done. */
+function remaining(
+  facts: ProjectFacts,
+  plan: EditPlan,
+  wrangler: WranglerReport | undefined,
+): string[] {
+  const steps = [...plan.manual, ...vercelSteps(facts)];
   const items = wrangler?.items ?? [];
   const snippet = bindingsSnippet(items);
   if (snippet.length > 0) {

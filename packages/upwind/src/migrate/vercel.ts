@@ -1,7 +1,7 @@
 import { cronsSchema } from '@stayingupwind/core/cron';
 import * as z from '@stayingupwind/core/schema';
 
-import { readProjectFile } from './files.ts';
+import { isRecord, readProjectFile } from './files.ts';
 
 const route = z.array(z.object({ source: z.string(), destination: z.string() }));
 const header = z.object({ key: z.string(), value: z.string() });
@@ -33,14 +33,14 @@ export async function vercelCounts(file: string): Promise<VercelCounts> {
     const missing = error instanceof Error && 'code' in error && error.code === 'ENOENT';
     return { ...counts, config: !missing, invalid: missing ? [] : ['vercel.json'] };
   }
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+  if (!isRecord(value)) {
     return { ...counts, config: true, invalid: ['vercel.json'] };
   }
   for (const key of ['crons', 'redirects', 'rewrites', 'headers'] as const) {
     if (!Object.hasOwn(value, key)) {
       continue;
     }
-    const result = lists[key].safeParse(Reflect.get(value, key));
+    const result = lists[key].safeParse(value[key]);
     if (result.success) {
       counts[key] = result.data.length;
     } else {

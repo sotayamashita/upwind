@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { compareCodeUnits } from '@stayingupwind/core/util';
 
-import { readProjectFile } from './files.ts';
+import { isRecord, readProjectFile } from './files.ts';
 import { vercelCounts, type VercelCounts } from './vercel.ts';
 
 /**
@@ -108,10 +108,6 @@ async function exists(file: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 function stringsOf(value: unknown): Readonly<Record<string, string>> {

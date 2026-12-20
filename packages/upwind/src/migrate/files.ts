@@ -8,6 +8,10 @@ import { type FileHandle, lstat, open } from 'node:fs/promises';
  * file it may say back, in its diagnosis or its JSON report. So a link is not followed at all.
  */
 
+export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 /** Why a file of the project was not read: it is a link, or something other than a file. */
 export class NotProjectFileError extends Error {
   override readonly name = 'NotProjectFileError';
