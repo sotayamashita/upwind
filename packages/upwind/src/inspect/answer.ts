@@ -72,6 +72,10 @@ const PASSTHROUGH_ADVICE: ReadonlyMap<string, string> = new Map<PassthroughReaso
   ],
   ['sec-fetch-dest', NAVIGATION_ADVICE],
   ['sec-fetch-mode', NAVIGATION_ADVICE],
+  [
+    'static-page-bypass',
+    'The edge bypassed the stored page. Compare the same path with and without the query and check the route’s bypass conditions.',
+  ],
 ]);
 
 function adviceFor(decision: string, reason: string | undefined): string | undefined {

@@ -52,6 +52,13 @@ describe('what an answer says of how it was served', () => {
     expect(edgeAccountOf('shell;route=/a,b').decision).toBe('shell');
   });
 
+  it('suggests a comparison without guessing why a static page was bypassed', () => {
+    const edge = edgeAccountOf('passthrough;reason=static-page-bypass');
+
+    expect(edge.advice).toContain('without the query');
+    expect(edge.advice).toContain('bypass');
+  });
+
   it("reads the edge's decision, reason and source from the edge's own header", () => {
     expect(edgeAccountOf('shell;strategy=s1;src=kv;m=abc;policy=p')).toMatchObject({
       decision: 'shell',

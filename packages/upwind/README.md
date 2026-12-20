@@ -429,8 +429,8 @@ decision, reason and cache source, and the time it took. Next.js's cache and the
 apart, and what no header says is `unknown`. Only a path of the build is asked: no URL, no redirect
 followed, nothing of yours sent with it.
 
-For a stored page or a request the edge passed on because of navigation metadata or a missing
-document match, look for `next check` (`answers[].edge.advice` in JSON). Compare the two requests
+Look for `next check` (`answers[].edge.advice` in JSON) when the edge serves or bypasses a stored
+page, the request lacks navigation metadata, or no document matches. Compare the two requests
 before changing cache settings. The browser probe sends `Sec-Fetch-Mode: navigate` and
 `Sec-Fetch-Dest: document`. The anonymous probe omits both.
 
