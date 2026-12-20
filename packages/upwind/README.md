@@ -687,6 +687,11 @@ Node.js, Next.js, package manager, workspace, scripts, and what Vercel, OpenNext
 configure, each part ready, manual, unsupported or not needed — and the change it would make to
 each file, and writes them only with `--apply` or once you answer yes. `--dry-run` writes nothing.
 
+If `vercel.json` lists cron jobs, check which file the build reads. The first of
+`upwind.config.ts`, `upwind.jsonc`, `upwind.json` and `vercel.json` supplies the entire configuration.
+When an Upwind file takes precedence, `migrate` asks you to copy any missing jobs into it. It
+does not run your configuration to check whether you already copied them.
+
 A mistyped command or option is answered with the one likeliest meant
 and where its help is, not with this list again, and nothing typed is said back unless it is close
 to a command or an option's name.

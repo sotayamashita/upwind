@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { type FileHandle, lstat, open } from 'node:fs/promises';
+import { type FileHandle, lstat, open, stat } from 'node:fs/promises';
 
 /**
  * A file of the project as `upwind migrate` reads it: only a regular file of the checkout itself,
@@ -55,4 +55,22 @@ export async function readProjectFile(file: string): Promise<string> {
     throw new NotProjectFileError(NOT_A_FILE);
   }
   return await handle.readFile('utf8');
+}
+
+/** A file's text; nothing where it is not there, is a link, or cannot be read. */
+export async function readText(file: string): Promise<string | undefined> {
+  try {
+    return await readProjectFile(file);
+  } catch {
+    return undefined;
+  }
+}
+
+export async function exists(file: string): Promise<boolean> {
+  try {
+    await stat(file);
+    return true;
+  } catch {
+    return false;
+  }
 }

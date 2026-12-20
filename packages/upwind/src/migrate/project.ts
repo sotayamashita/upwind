@@ -1,10 +1,10 @@
 import type { Dirent } from 'node:fs';
-import { readdir, stat } from 'node:fs/promises';
+import { readdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import { compareCodeUnits } from '@stayingupwind/core/util';
 
-import { readProjectFile } from './files.ts';
+import { exists, readText } from './files.ts';
 
 /**
  * What `upwind migrate` reads of a project before it says anything: its manifest and scripts, the
@@ -58,6 +58,7 @@ export interface ProjectFacts {
     readonly contextCalls: readonly string[];
   };
   readonly nextConfig: ReadFile | undefined;
+  readonly upwindConfig: string | undefined;
   readonly gitignore: ReadFile | undefined;
 }
 
@@ -90,24 +91,6 @@ const LOCKFILES: readonly (readonly [string, Manager])[] = [
 const SOURCE_DIRS = ['app', 'src', 'lib', 'pages', 'server'];
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 const MAX_SOURCE_FILES = 2000;
-
-/** A file's text; nothing where it is not there, is a link, or cannot be read. */
-async function readText(file: string): Promise<string | undefined> {
-  try {
-    return await readProjectFile(file);
-  } catch {
-    return undefined;
-  }
-}
-
-async function exists(file: string): Promise<boolean> {
-  try {
-    await stat(file);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -578,6 +561,16 @@ async function openNextOf(
   };
 }
 
+/** Match the adapter's precedence without loading the project's TypeScript. */
+async function upwindConfigOf(projectDir: string): Promise<string | undefined> {
+  for (const file of ['upwind.config.ts', 'upwind.jsonc', 'upwind.json']) {
+    if (await exists(path.join(projectDir, file))) {
+      return file;
+    }
+  }
+  return undefined;
+}
+
 /** Everything `upwind migrate` reads of the project, read and never run. */
 export async function readProject(projectDir: string): Promise<ProjectFacts> {
   const manifest = await manifestOf(projectDir);
@@ -600,6 +593,7 @@ export async function readProject(projectDir: string): Promise<ProjectFacts> {
     vercel: await vercelOf(projectDir),
     openNext: await openNextOf(projectDir, value),
     nextConfig: await firstOf(projectDir, NEXT_CONFIGS),
+    upwindConfig: await upwindConfigOf(projectDir),
     gitignore: await readIf(projectDir, '.gitignore'),
   };
 }

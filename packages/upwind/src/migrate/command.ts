@@ -95,7 +95,11 @@ function vercelOf(facts: ProjectFacts): string {
     return 'a linked project';
   }
   const jobs = facts.vercel.crons === 1 ? 'job' : 'jobs';
-  return `vercel.json, with ${String(facts.vercel.crons)} cron ${jobs}, kept as it is — upwind reads its crons`;
+  const source =
+    facts.upwindConfig === undefined
+      ? 'upwind reads its crons'
+      : `upwind reads ${facts.upwindConfig} instead of vercel.json`;
+  return `vercel.json, with ${String(facts.vercel.crons)} cron ${jobs}, kept as it is — ${source}`;
 }
 
 function sayFacts(facts: ProjectFacts): void {
@@ -192,6 +196,12 @@ function remaining(
       const named = item.name === undefined ? item.at : `${item.at} ${item.name}`;
       steps.push(`${file} ${named}: ${item.note}`);
     }
+  }
+  if (facts.upwindConfig !== undefined && facts.vercel.crons > 0) {
+    const jobs = facts.vercel.crons === 1 ? 'job' : 'jobs';
+    steps.push(
+      `upwind reads ${facts.upwindConfig} instead of vercel.json — review the ${String(facts.vercel.crons)} cron ${jobs} in vercel.json and copy any missing jobs to ${facts.upwindConfig}`,
+    );
   }
   if (facts.openNext.contextCalls.length > 0) {
     steps.push(

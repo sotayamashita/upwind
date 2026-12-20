@@ -233,6 +233,35 @@ describe('`upwind migrate`', () => {
     expect(said.join('\n')).not.toContain('not a version');
   });
 
+  it.each(['upwind.config.ts', 'upwind.jsonc', 'upwind.json'])(
+    'asks about Vercel cron jobs when %s takes precedence',
+    async (file) => {
+      const dir = written({
+        ...VERCEL,
+        'upwind.json': '{}',
+        ...(file === 'upwind.config.ts' && { 'upwind.jsonc': '{}' }),
+        [file]: file.endsWith('.ts') ? 'throw Error()' : '{}',
+      });
+
+      await expect(runMigrate(options(dir, { dryRun: true }))).resolves.toBe(0);
+
+      const out = said.join('\n');
+
+      expect(out).not.toContain('upwind reads its crons');
+      expect(out).toContain(`upwind reads ${file} instead of vercel.json`);
+      expect(out).toContain(
+        `review the 2 cron jobs in vercel.json and copy any missing jobs to ${file}`,
+      );
+    },
+  );
+
+  it('has no cron task to review when vercel.json has none', async () => {
+    const dir = written({ ...VERCEL, 'vercel.json': '{}', 'upwind.json': '{}' });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    expect(said.join('\n')).not.toContain('cron jobs in vercel.json');
+  });
+
   it('keeps Vercel building: vercel.json and next.config untouched, the build script upwind’s', async () => {
     const dir = written(VERCEL);
 
