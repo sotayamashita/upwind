@@ -1,5 +1,6 @@
 import * as z from '@stayingupwind/core/schema';
 
+import { expectation } from '../deploy/path-checks.ts';
 import { DECISIONS, hasMultipleEdgeAccounts } from '../inspect/answer.ts';
 import type { Row } from './model.ts';
 
@@ -32,6 +33,7 @@ const binding = z.object({
 });
 const migration = z.object({
   command: z.enum(['migrate', 'init']),
+  applied: z.literal(false).optional(),
   ok: z.boolean(),
   blocked: z.string().optional(),
   changes: z.array(editSchema).optional(),
@@ -43,6 +45,7 @@ const migration = z.object({
 });
 const deployCheck = z.object({
   path: z.string(),
+  expect: z.array(z.number().int()).min(1).nullable().optional(),
   status: z.number().optional(),
   ok: z.boolean(),
   expectedContentType: z.string().optional(),
@@ -151,21 +154,27 @@ function checks(input: z.infer<typeof preview>): Row[] {
       state: build.failed > 0 ? 'failed' : 'ok',
     });
   }
-  if (input.deployChecks !== undefined) {
-    for (const item of input.deployChecks) {
-      const type = item.expectedContentType;
-      rows.push({
-        area: 'Preview',
-        name: item.path,
-        check: 'Deploy check',
-        value: `HTTP ${item.status ?? 'unknown'}`,
-        detail:
-          type === undefined
-            ? 'Status check'
-            : `Expected ${type} · Received ${item.contentType ?? 'unknown'}`,
-        state: item.ok ? 'ok' : 'failed',
-      });
-    }
+  if (input.deployChecks === undefined) return rows;
+  const seen = new Map<string, number>();
+  for (const item of input.deployChecks) {
+    const type = item.expectedContentType;
+    const expect = item.expect?.toSorted((a, b) => a - b);
+    const check =
+      expect === undefined ? 'Deploy check' : `Deploy check (expected ${expectation({ expect })})`;
+    const key = JSON.stringify([item.path, check]);
+    const attempt = (seen.get(key) ?? 0) + 1;
+    seen.set(key, attempt);
+    rows.push({
+      area: 'Preview',
+      name: item.path,
+      check: attempt === 1 ? check : `${check} #${attempt}`,
+      value: `HTTP ${item.status ?? 'unknown'}`,
+      detail:
+        type === undefined
+          ? 'Status check'
+          : `Expected ${type} · Received ${item.contentType ?? 'unknown'}`,
+      state: item.ok ? 'ok' : 'failed',
+    });
   }
   return rows;
 }
@@ -216,7 +225,8 @@ export function collect(inputs: readonly unknown[]): {
   const ids = new Set<string>();
   for (const data of inputs) {
     const result = evidence.safeParse(data);
-    if (!result.success) throw new Error('Expected inspect, migrate or preview --check JSON');
+    if (!result.success)
+      throw new Error('Expected inspect, migrate --dry-run or preview --check JSON');
     const input = result.data;
     if ('deploymentId' in input && input.deploymentId !== undefined) ids.add(input.deploymentId);
     const start = rows.length;
