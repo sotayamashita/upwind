@@ -23,9 +23,57 @@ describe('what an answer says of how it was served', () => {
     expect(edgeAccountOf('passthrough;reason=sec-fetch-dest').advice).toContain(
       'browser navigation',
     );
+    expect(edgeAccountOf('passthrough;reason=sec-fetch-mode').advice).toContain(
+      'browser navigation',
+    );
+  });
+
+  it('omits advice for missing or unfamiliar decisions and reasons', () => {
+    expect(edgeAccountOf('passthrough;reason=constructor')).not.toHaveProperty('advice');
+    expect(edgeAccountOf('new-kind;reason=sec-fetch-mode')).not.toHaveProperty('advice');
     expect(edgeAccountOf('new-kind')).not.toHaveProperty('advice');
     expect(edgeAccountOf(null)).not.toHaveProperty('advice');
     expect(edgeAccountOf('passthrough;reason=unrecognized')).not.toHaveProperty('advice');
+  });
+
+  it('does not combine evidence from conflicting edge headers', () => {
+    const headers = new Headers();
+    headers.append('X-Arkor-Edge', 'static-page;src=cache');
+    headers.append('x-arkor-edge', 'passthrough;reason=sec-fetch-mode');
+    const edge = edgeAccountOf(headers.get('x-arkor-edge'));
+
+    expect(edge).toMatchObject({
+      decision: 'unknown',
+      raw: 'static-page;src=cache, passthrough;reason=sec-fetch-mode',
+      reason: undefined,
+      source: undefined,
+    });
+    expect(edge).not.toHaveProperty('advice');
+    expect(edgeAccountOf('shell;route=/a,b').decision).toBe('shell');
+  });
+
+  it.each([
+    'static-page;src=kv,passthrough;reason=static-page-bypass',
+    'passthrough;reason=static-page-bypass,static-page;src=kv',
+    'static-page,passthrough;reason=sec-fetch-mode',
+    'static-page;src=kv;m=6291575e,passthrough;reason=route-not-proved',
+  ])('does not diagnose compacted edge accounts in %s', (raw) => {
+    const edge = edgeAccountOf(raw);
+
+    expect(edge).toMatchObject({ decision: 'unknown', raw });
+    expect(edge).not.toHaveProperty('advice');
+  });
+
+  it('preserves commas inside opaque route and manifest values', () => {
+    expect(edgeAccountOf('shell;route=/a,b;m=x,y').decision).toBe('shell');
+    expect(edgeAccountOf('static-page;src=kv;m=ab%20d,xyz').decision).toBe('static-page');
+  });
+
+  it('suggests a comparison without guessing why a static page was bypassed', () => {
+    const edge = edgeAccountOf('passthrough;reason=static-page-bypass');
+
+    expect(edge.advice).toContain('without the query');
+    expect(edge.advice).toContain('bypass');
   });
 
   it("reads the edge's decision, reason and source from the edge's own header", () => {
@@ -213,9 +261,13 @@ describe('an inspection', () => {
 
   it('sends the navigation metadata all the way to the server', async () => {
     const { dir, start } = await served();
-    const modes: (string | undefined)[] = [];
+    const probes: (string | undefined)[][] = [];
     const server = createServer((request, response) => {
-      modes.push(request.headers['sec-fetch-mode']);
+      probes.push([
+        request.headers['sec-fetch-mode'],
+        request.headers['sec-fetch-dest'],
+        request.headers['accept-encoding'],
+      ]);
       response.setHeader('Cache-Control', ['private', 'no-store']);
       response.end();
     });
@@ -234,7 +286,10 @@ describe('an inspection', () => {
       );
 
       expect(code).toBe(0);
-      expect(modes).toStrictEqual([undefined, 'navigate']);
+      expect(probes).toStrictEqual([
+        [undefined, undefined, 'gzip, deflate'],
+        ['navigate', 'document', 'gzip, deflate'],
+      ]);
       expect(printed.join('\n')).toContain('cache-control: private, no-store');
     } finally {
       server.close();

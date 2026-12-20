@@ -69,7 +69,9 @@ function responseHeaders(raw: readonly string[]): Headers {
 /** Node's fetch overwrites Sec-Fetch-Mode with "cors", even on the navigation probe. */
 async function localGet(url: URL, headers: Readonly<Record<string, string>>, signal: AbortSignal) {
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
-    get(url, { headers, signal }, resolve).on('error', reject);
+    // Keep the compression negotiation that fetch provided for both HTTP probes.
+    const options = { headers: { 'accept-encoding': 'gzip, deflate', ...headers }, signal };
+    get(url, options, resolve).on('error', reject);
   });
   return {
     status: response.statusCode ?? 0,

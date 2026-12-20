@@ -1,3 +1,9 @@
+import {
+  MANIFEST_ID_PREFIX_LENGTH,
+  type PassthroughReason,
+  type RequestClass,
+} from '@stayingupwind/core/request';
+
 /**
  * How one answer of `upwind inspect` was served, read from what the answer says of itself and of
  * nothing else: its status; Next.js's account of its own cache (`x-nextjs-cache`); the edge's
@@ -59,19 +65,35 @@ export const DECISIONS: Readonly<Record<string, string>> = {
   error: 'answered with an error of its own',
 };
 
+const NAVIGATION_ADVICE =
+  'The request lacked top-level navigation metadata. Compare the browser navigation GET before changing cache settings.';
+
+// The header may name a reason introduced by a newer edge.
+const PASSTHROUGH_ADVICE: ReadonlyMap<string, string> = new Map<PassthroughReason, string>([
+  [
+    'route-not-proved',
+    'The edge found no eligible document for this path. Check the route in `upwind build` for prerendering or request-time rendering.',
+  ],
+  ['sec-fetch-dest', NAVIGATION_ADVICE],
+  ['sec-fetch-mode', NAVIGATION_ADVICE],
+  [
+    'static-page-bypass',
+    'The edge bypassed the stored page. Compare the same path with and without the query and check the route’s bypass conditions.',
+  ],
+]);
+
 function adviceFor(decision: string, reason: string | undefined): string | undefined {
-  if (decision === 'static-page') {
-    return 'The edge served the stored page. For stale content, check the prerender and its revalidation settings.';
-  }
-  if (decision === 'passthrough') {
-    if (reason === 'sec-fetch-dest' || reason === 'sec-fetch-mode') {
-      return 'The request lacked top-level navigation metadata. Compare the browser navigation GET before changing cache settings.';
+  switch (decision) {
+    case 'static-page' satisfies RequestClass['kind']: {
+      return 'The edge served the stored page. For stale content, check the prerender and its revalidation settings.';
     }
-    if (reason === 'route-not-proved') {
-      return 'The edge found no eligible document for this path. Check the route in `upwind build` for prerendering or request-time rendering.';
+    case 'passthrough' satisfies RequestClass['kind']: {
+      return reason === undefined ? undefined : PASSTHROUGH_ADVICE.get(reason);
+    }
+    default: {
+      return undefined;
     }
   }
-  return undefined;
 }
 
 /** Each `key=value` part of the edge's header after its first, by key. */
@@ -86,6 +108,21 @@ function partsOf(raw: string): ReadonlyMap<string, string> {
   return parts;
 }
 
+/** Headers joins fields with ", ". Compact lists can also occur in single-valued tokens. */
+export function hasMultipleEdgeAccounts(raw: string): boolean {
+  if (raw.includes(', ') || /(?:^|;(?:src|reason)=)[^;]*,/u.test(raw)) {
+    return true;
+  }
+  // Routes and manifest prefixes can contain commas. Count each escaped byte only once.
+  return raw.split(';').some((field) => {
+    if (!field.startsWith('m=') || !field.includes(',')) {
+      return false;
+    }
+    const prefix = field.slice('m='.length).replaceAll(/%[\da-f]{2}/giu, '_');
+    return prefix.length > MANIFEST_ID_PREFIX_LENGTH;
+  });
+}
+
 /** The edge's account of an answer, read from its header alone. */
 export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
   if (raw === null || raw === undefined || raw.trim() === '') {
@@ -95,6 +132,15 @@ export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
       reason: undefined,
       source: undefined,
       raw: undefined,
+    };
+  }
+  if (hasMultipleEdgeAccounts(raw)) {
+    return {
+      decision: 'unknown',
+      meaning: 'unknown: the answer carries multiple edge accounts',
+      reason: undefined,
+      source: undefined,
+      raw,
     };
   }
   const decision = raw.split(';', 1)[0]?.trim() ?? '';
