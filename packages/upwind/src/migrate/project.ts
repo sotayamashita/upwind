@@ -4,7 +4,7 @@ import path from 'node:path';
 
 import { compareCodeUnits } from '@stayingupwind/core/util';
 
-import { exists, readText } from './files.ts';
+import { exists, isRecord, readText } from './files.ts';
 import { vercelCounts, type VercelCounts } from './vercel.ts';
 
 /**
@@ -92,10 +92,6 @@ const LOCKFILES: readonly (readonly [string, Manager])[] = [
 const SOURCE_DIRS = ['app', 'src', 'lib', 'pages', 'server'];
 const SOURCE_FILE = /\.[cm]?[jt]sx?$/u;
 const MAX_SOURCE_FILES = 2000;
-
-function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function stringsOf(value: unknown): Readonly<Record<string, string>> {
   if (!isRecord(value)) {

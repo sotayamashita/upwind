@@ -68,6 +68,8 @@ describe('`upwind migrate`', () => {
   it.each([
     '{',
     'null',
+    '[]',
+    'false',
     '{"redirects":"invalid"}',
     '{"headers":[null]}',
     '{"crons":[{}]}',
@@ -78,7 +80,26 @@ describe('`upwind migrate`', () => {
     await runMigrate(options(dir, { dryRun: true }));
 
     expect(said.join('\n')).toContain('could not count');
+    expect(said.join('\n')).toContain('vercel.json needs review');
     expect(said.join('\n')).not.toContain('with 0 cron jobs');
+  });
+
+  it('reports multiple invalid lists without hiding valid routing rules', async () => {
+    const dir = written({
+      ...VERCEL,
+      'vercel.json': JSON.stringify({
+        redirects: [{ source: '/old', destination: '/new' }],
+        rewrites: false,
+        headers: [null],
+      }),
+    });
+    await runMigrate(options(dir, { dryRun: true }));
+
+    const out = said.join('\n');
+
+    expect(out).toContain('vercel.json needs review');
+    expect(out).toContain('could not count entries in rewrites, headers');
+    expect(out).toContain('upwind skips these rules in vercel.json: redirects (1)');
   });
 
   it('asks for review without following a vercel.json link', async () => {
@@ -93,6 +114,8 @@ describe('`upwind migrate`', () => {
     const dir = written({ ...VERCEL, 'vercel.json': '{"headers":[],"redirects":[]}' });
     await runMigrate(options(dir, { dryRun: true }));
 
+    expect(said.join('\n')).not.toContain('vercel.json needs review');
+    expect(said.join('\n')).not.toContain('could not count');
     expect(said.join('\n')).not.toContain('headers (');
     expect(said.join('\n')).not.toContain('redirects (');
   });
