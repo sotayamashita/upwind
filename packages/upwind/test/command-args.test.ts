@@ -30,6 +30,7 @@ const PARSERS: Readonly<Record<string, readonly [Parser, readonly string[]]>> = 
   build: [parseBuildRequest, []],
   preview: [parsePreviewRequest, []],
   inspect: [parseInspectRequest, ['/']],
+  report: [(args) => parseCommandArgs('report', args), []],
   start: [parseStartRequest, []],
   deploy: [parseDeployRequest, []],
   deployments: [parseDeploymentsRequest, []],
