@@ -36,6 +36,22 @@ describe('what an answer says of how it was served', () => {
     expect(edgeAccountOf('passthrough;reason=unrecognized')).not.toHaveProperty('advice');
   });
 
+  it('does not combine evidence from conflicting edge headers', () => {
+    const headers = new Headers();
+    headers.append('X-Arkor-Edge', 'static-page;src=cache');
+    headers.append('x-arkor-edge', 'passthrough;reason=sec-fetch-mode');
+    const edge = edgeAccountOf(headers.get('x-arkor-edge'));
+
+    expect(edge).toMatchObject({
+      decision: 'unknown',
+      raw: 'static-page;src=cache, passthrough;reason=sec-fetch-mode',
+      reason: undefined,
+      source: undefined,
+    });
+    expect(edge).not.toHaveProperty('advice');
+    expect(edgeAccountOf('shell;route=/a,b').decision).toBe('shell');
+  });
+
   it("reads the edge's decision, reason and source from the edge's own header", () => {
     expect(edgeAccountOf('shell;strategy=s1;src=kv;m=abc;policy=p')).toMatchObject({
       decision: 'shell',

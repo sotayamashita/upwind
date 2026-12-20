@@ -111,6 +111,16 @@ export function edgeAccountOf(raw: string | null | undefined): EdgeAccount {
       raw: undefined,
     };
   }
+  // Headers joins repeated fields with a comma and space. A bare comma can occur in a route.
+  if (raw.includes(', ')) {
+    return {
+      decision: 'unknown',
+      meaning: 'unknown: the answer carries multiple edge accounts',
+      reason: undefined,
+      source: undefined,
+      raw,
+    };
+  }
   const decision = raw.split(';', 1)[0]?.trim() ?? '';
   const parts = partsOf(raw);
   const reason = parts.get('reason');
