@@ -211,6 +211,28 @@ describe('a later deployment', () => {
     expect(deploymentsOf(fake)[0]).toStrictEqual([{ version_id: 'v-old', percentage: 100 }]);
   });
 
+  it('keeps the live version when a feed returns a login page with status 200', async () => {
+    const fake = fakeCloudflare();
+    const edge = edgeOf(fake, [{ version_id: 'v-old', percentage: 100 }]);
+    edge.check = () => {
+      return Promise.resolve(
+        new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } }),
+      );
+    };
+
+    await expect(
+      activate({
+        ...inputOf(fake, edge),
+        checks: [{ path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' }],
+      }),
+    ).resolves.toMatchObject({
+      kind: 'kept',
+      versionId: 'v-old',
+      reasons: [expect.stringContaining('text/html')],
+    });
+    expect(deploymentsOf(fake)[0]).toStrictEqual([{ version_id: 'v-old', percentage: 100 }]);
+  });
+
   it('holds a path written with `expect` to the statuses it names, and says what it got', async () => {
     const fake = fakeCloudflare();
     const edge = edgeOf(fake, [{ version_id: 'v-old', percentage: 100 }]);

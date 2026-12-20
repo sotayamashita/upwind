@@ -17,6 +17,33 @@ function site(answers: ReadonlyMap<string, () => Response>): typeof fetch {
 }
 
 describe('the paths a deploy asks, asked of a preview', () => {
+  it.each([
+    ['Application/RSS+XML; charset=utf-8', true],
+    ['application/rss+xml; profile="a,b"', true],
+    ['application/rss+xml; title="a\\",b"', true],
+    ['application/rss+xml; profile="a,b", text/html', false],
+    ['application/rss+xml; profile="a, text/html', false],
+    ['application/rss+xml\u{A0}', false],
+    ['text/html', false],
+    ['application/rss+xml, text/html', false],
+    ['application/rss+xml; charset=utf-8, text/html', false],
+    [null, false],
+  ] as const)('checks the media type of a 200 response (%s)', async (type, ok) => {
+    const fetchImpl = site(
+      new Map([
+        [
+          '/feed.rss',
+          () => new Response(null, { headers: type === null ? {} : { 'content-type': type } }),
+        ],
+      ]),
+    );
+    const check = { path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' };
+
+    await expect(checkedPaths(SITE, [check], { fetchImpl })).resolves.toMatchObject([
+      { ok, status: 200, expectedContentType: check.contentType },
+    ]);
+  });
+
   it('pass where each is answered short of a server error', async () => {
     const fetchImpl = site(
       new Map([
