@@ -46,12 +46,12 @@ function entry(row: Row): string {
  <td><small>${h(area)}</small><strong>${h(name)}</strong></td>
  <td>${h(check)}</td><td>${h(before)}</td><td><b>${h(value)}</b></td>
  <td><span class="tag ${state}">${state}</span></td>
- <td><details><summary aria-label="Evidence for ${h(name)} · ${h(check)}">Evidence</summary>${h(detail)}</details></td></tr>`;
+ <td><details><summary aria-label="Evidence for ${h(area)} · ${h(name)} · ${h(check)}">Evidence</summary>${h(detail)}</details></td></tr>`;
 }
 
 const styles = `
 *{box-sizing:border-box}
-body{margin:0;color:#191919;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;background:white;color:#191919;font:14px/1.5 system-ui,sans-serif;font-variant-numeric:tabular-nums}
 main{margin:auto;max-width:1200px;padding:0 clamp(16px,4vw,48px) 64px}
 header,nav{display:flex;align-items:center;gap:10px}
 header{padding:18px 0;border-bottom:1px solid #dedede;justify-content:space-between}
@@ -59,7 +59,7 @@ header strong,td strong,p{font-family:ui-monospace,monospace}
 header strong{font-size:16px;letter-spacing:-.03em}
 h1{font-size:clamp(26px,4vw,36px);line-height:1.2;letter-spacing:-.035em;margin:32px 0 6px}
 p,small,footer,output,th,td:nth-child(3){color:#606060}
-p,small,footer,output,th,summary{font-size:13px}
+p,small,footer,output,th{font-size:13px}
 p{margin:0;overflow-wrap:anywhere;text-wrap:pretty}
 .stats{display:flex;gap:12px 32px;flex-wrap:wrap;margin:22px 0 32px}
 .stats div{display:flex;flex-direction:row-reverse;align-items:baseline;gap:8px;color:#555}
@@ -81,16 +81,15 @@ th:last-child{border-radius:0 7px 0 0;width:17%}
 td small,td strong{display:block}
 td strong{font-size:13px;margin-top:2px}
 td b,td strong{font-weight:600}
-.tag{display:inline-block;padding:2px 9px;border-radius:20px;background:#f1f1f1;color:#505050;font-size:12px;font-weight:550}
-.tag::first-letter{text-transform:uppercase}
-.tag.ok{text-transform:uppercase}
+.tag{display:inline-block;padding:2px 9px;border-radius:20px;background:#f1f1f1;color:#505050;font-size:12px;font-weight:550;text-transform:capitalize;white-space:nowrap}
 .changed{background:#262626;color:white}
-.ok{background:#e6f6ec;color:#126936}
+.ok{background:#e6f6ec;color:#126936;text-transform:uppercase}
 .failed{background:#ffeded;color:#aa2626}
 .review{background:#fff2d8;color:#824500}
 summary{font-weight:550;padding-block:5px}
 details[open] summary{margin-bottom:6px}
 details{font-size:13px}
+aside:not([hidden])+table{display:none}
 aside{text-align:center;padding:36px 0}
 aside button{display:block;margin:12px auto}
 footer{margin-top:20px}
@@ -106,10 +105,10 @@ footer{margin-top:20px}
  .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;margin:16px 0 22px;font-size:13px}
  .stats div{justify-content:flex-end}.stats b{font-size:18px}
  nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
- input,select,button{width:100%;height:44px}input{grid-column:1/-1;font-size:16px}
+ input,select,button{width:100%;height:44px}input,select{font-size:16px}input{grid-column:1/-1}
  thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
  table,tbody{display:block}
- tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;border-top:1px solid #dedede;padding:16px 0}
+ tbody tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;border-top:1px solid #dedede;padding:16px 0}
  td{border:0;padding:0}
  td:nth-child(2),td:last-child{grid-column:1/-1}
  td:nth-child(5){grid-area:1/2;justify-self:end;align-self:center}
@@ -117,7 +116,7 @@ footer{margin-top:20px}
  td:nth-child(3)::before{content:"Before"}td:nth-child(4)::before{content:"Current"}
  summary{padding-block:10px}
 }
-@media print{nav,aside{display:none}details::details-content{content-visibility:visible}tr{break-inside:avoid}}
+@media print{nav>:not(output),aside button{display:none}output{margin:0}output::after{content:" of " attr(data-total) " rows"}.changed{background:none;color:inherit}details::details-content{content-visibility:visible}tr{break-inside:avoid}}
 `;
 
 export function html(report: Snapshot): string {
@@ -142,18 +141,26 @@ export function html(report: Snapshot): string {
 <header><strong>Upwind</strong><small>Local report</small></header>
 <h1>Deployment report</h1><p>${h(heading(report))}</p>
 <section class="stats">${counts.map(([label, count]) => `<div>${label}<b>${count}</b></div>`).join('')}</section>
-<nav><input type="search" aria-label="Filter evidence" placeholder="Search observations">
+<nav><input type="search" aria-label="Search observations" placeholder="Search observations">
 <select aria-label="Area"><option value="">All areas</option>${options(areas)}</select>
 <select aria-label="Result"><option value="">All results</option>${options(states)}</select>
-<button type="button">Show evidence</button><output aria-live="polite">${rows.length} shown</output></nav>
+<button type="button">Show evidence</button><output aria-live="polite" data-total="${rows.length}">${rows.length} shown</output></nav>
+<aside hidden>No matching observations<button type="button">Clear filters</button></aside>
 <table aria-label="Observations"><thead><tr><th>Subject</th><th>Check</th><th>Before</th><th>Current</th><th>Result</th><th>Details</th></tr></thead>
 <tbody>${rows.map((item) => entry(item)).join('')}</tbody></table>
-<aside hidden>No matching observations<button type="button">Clear filters</button></aside>
 <footer>Next.js cache hits and edge delivery decisions are separate observations. A dash means no matching baseline.</footer>
 </main><script>
 const search=document.querySelector('input'),[area,result]=document.querySelectorAll('select');
 const rows=Array.from(document.querySelectorAll('tbody tr[data-state]'));
 const empty=document.querySelector('aside');
+const toggle=document.querySelector('nav button');
+const visibleDetails=()=>document.querySelectorAll('tr[data-state]:not([hidden]) details');
+function updateToggle(){
+ const details=visibleDetails();
+ toggle.disabled=details.length===0;
+ toggle.textContent=details.length && [...details].every(item=>item.open)?'Hide evidence':'Show evidence';
+}
+document.querySelector('tbody').addEventListener('toggle',updateToggle,true);
 function filter(){
 let count=0;
 for(const row of rows){
@@ -162,6 +169,7 @@ for(const row of rows){
 }
 document.querySelector('output').textContent=count+' shown';
 empty.hidden=count!==0;
+updateToggle();
 }
 search.oninput=area.onchange=result.onchange=filter;
 empty.querySelector('button').onclick=()=>{
@@ -169,10 +177,10 @@ empty.querySelector('button').onclick=()=>{
  filter();
  search.focus();
 };
-document.querySelector('nav button').onclick=function(){
-const show=this.textContent==='Show evidence';
-for(const item of document.querySelectorAll('td details'))item.open=show;
-this.textContent=show?'Hide evidence':'Show evidence';
+toggle.onclick=()=>{
+ const show=toggle.textContent==='Show evidence';
+ for(const item of visibleDetails())item.open=show;
+ updateToggle();
 };
 </script></body></html>`;
 }
