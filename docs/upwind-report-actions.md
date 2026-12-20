@@ -1,7 +1,7 @@
 # Pull request reports on sotayamashita/upwind
 
 Open **Upwind report** in the pull request checks. The run summary compares the
-base commit with the proposed head commit. Download the `upwind-report-<attempt>`
+base commit with GitHub’s test merge of the pull request into that base. Download the `upwind-report-<attempt>`
 artifact within 14 days to open `report.html` offline, share `report.md`, or
 compare `base.json` and `report.json` programmatically.
 
@@ -16,7 +16,8 @@ to the fixture itself can therefore affect the results.
 - `preview --check` tests the build and requests `/`, `/hello`, `/blog/first`
   and `/api/ping`.
 
-The head CLI renders both sets of results. A failed check fails the job, and
+The test merge’s CLI renders both sets of results. A failure confined to the
+baseline stays in the comparison. A failed check on the test merge fails the job, and
 the workflow uploads any reports it could generate. A setup or build error may
 leave no report. The workflow uses local previews and never deploys the app.
 
