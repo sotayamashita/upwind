@@ -2,9 +2,9 @@ import { readFile } from 'node:fs/promises';
 
 import * as z from '@stayingupwind/core/schema';
 
-import { DECISIONS } from './answer.ts';
+import { DECISIONS, hasMultipleEdgeAccounts } from './answer.ts';
 
-const edgeSchema = z.object({ decision: z.string() });
+const edgeSchema = z.object({ decision: z.string(), raw: z.string().optional() });
 const answer = z.object({ request: z.string().optional(), edge: edgeSchema.optional() });
 const report = z.object({
   command: z.literal('inspect'),
@@ -36,7 +36,9 @@ export async function readBaseline(
     if (decisions.has(request)) {
       throw new Error('--compare found duplicate answers for one request');
     }
-    decisions.set(request, edge?.decision);
+    // Older reports could keep the first decision from conflicting edge headers.
+    const ambiguous = edge?.raw !== undefined && hasMultipleEdgeAccounts(edge.raw);
+    decisions.set(request, ambiguous ? undefined : edge?.decision);
   }
   return decisions;
 }

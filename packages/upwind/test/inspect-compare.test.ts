@@ -43,6 +43,18 @@ describe('comparing an inspection with a saved report', () => {
     expect(compareDelivery(browser.request, 'future', 'future').status).toBe('unknown');
   });
 
+  it('discards only an ambiguous decision from an older report', async () => {
+    const edge = { decision: 'static-page', raw: 'static-page;src=kv, passthrough;reason=dynamic' };
+    const baseline = await readBaseline(saved([{ ...anonymous, edge }, browser]), '/pricing');
+
+    expect(
+      compareDelivery(anonymous.request, baseline.get(anonymous.request), 'static-page').status,
+    ).toBe('unknown');
+    expect(compareDelivery(browser.request, baseline.get(browser.request), 'shell').status).toBe(
+      'unchanged',
+    );
+  });
+
   it('refuses unrelated or ambiguous reports', async () => {
     await expect(readBaseline(saved([browser]), '/other')).rejects.toThrow(/same path/u);
     await expect(readBaseline(saved([browser, browser]), '/pricing')).rejects.toThrow(/duplicate/u);
