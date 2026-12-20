@@ -1,3 +1,5 @@
+import type { PassthroughReason, RequestClass } from '@stayingupwind/core/request';
+
 /**
  * How one answer of `upwind inspect` was served, read from what the answer says of itself and of
  * nothing else: its status; Next.js's account of its own cache (`x-nextjs-cache`); the edge's
@@ -59,19 +61,31 @@ const DECISIONS: Readonly<Record<string, string>> = {
   error: 'answered with an error of its own',
 };
 
+const NAVIGATION_ADVICE =
+  'The request lacked top-level navigation metadata. Compare the browser navigation GET before changing cache settings.';
+
+// The header may name a reason introduced by a newer edge.
+const PASSTHROUGH_ADVICE: ReadonlyMap<string, string> = new Map<PassthroughReason, string>([
+  [
+    'route-not-proved',
+    'The edge found no eligible document for this path. Check the route in `upwind build` for prerendering or request-time rendering.',
+  ],
+  ['sec-fetch-dest', NAVIGATION_ADVICE],
+  ['sec-fetch-mode', NAVIGATION_ADVICE],
+]);
+
 function adviceFor(decision: string, reason: string | undefined): string | undefined {
-  if (decision === 'static-page') {
-    return 'The edge served the stored page. For stale content, check the prerender and its revalidation settings.';
-  }
-  if (decision === 'passthrough') {
-    if (reason === 'sec-fetch-dest' || reason === 'sec-fetch-mode') {
-      return 'The request lacked top-level navigation metadata. Compare the browser navigation GET before changing cache settings.';
+  switch (decision) {
+    case 'static-page' satisfies RequestClass['kind']: {
+      return 'The edge served the stored page. For stale content, check the prerender and its revalidation settings.';
     }
-    if (reason === 'route-not-proved') {
-      return 'The edge found no eligible document for this path. Check the route in `upwind build` for prerendering or request-time rendering.';
+    case 'passthrough' satisfies RequestClass['kind']: {
+      return reason === undefined ? undefined : PASSTHROUGH_ADVICE.get(reason);
+    }
+    default: {
+      return undefined;
     }
   }
-  return undefined;
 }
 
 /** Each `key=value` part of the edge's header after its first, by key. */

@@ -23,6 +23,14 @@ describe('what an answer says of how it was served', () => {
     expect(edgeAccountOf('passthrough;reason=sec-fetch-dest').advice).toContain(
       'browser navigation',
     );
+    expect(edgeAccountOf('passthrough;reason=sec-fetch-mode').advice).toContain(
+      'browser navigation',
+    );
+  });
+
+  it('omits advice for missing or unfamiliar decisions and reasons', () => {
+    expect(edgeAccountOf('passthrough;reason=constructor')).not.toHaveProperty('advice');
+    expect(edgeAccountOf('new-kind;reason=sec-fetch-mode')).not.toHaveProperty('advice');
     expect(edgeAccountOf('new-kind')).not.toHaveProperty('advice');
     expect(edgeAccountOf(null)).not.toHaveProperty('advice');
     expect(edgeAccountOf('passthrough;reason=unrecognized')).not.toHaveProperty('advice');
