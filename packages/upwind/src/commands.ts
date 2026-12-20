@@ -167,8 +167,14 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
     examples: [
       ['upwind inspect /', 'Inspect the home page'],
       ['upwind inspect /blog --json', 'Print the result as JSON'],
+      ['upwind inspect / --compare base.json', 'Compare delivery with a saved inspection'],
     ],
     options: [
+      {
+        long: 'compare',
+        value: 'file',
+        description: 'Compare delivery with a saved inspect --json report',
+      },
       { long: 'json', description: JSON_OUTPUT },
       { ...ENV_FILE, advanced: true },
     ],

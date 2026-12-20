@@ -15,6 +15,7 @@ export interface InspectOptions {
   /** The path to ask, from `/`: a path of the build served here, never a URL. */
   readonly path: string;
   readonly projectDir: string;
+  readonly compare?: string | undefined;
   /** Files of secrets, in the order given; a later one wins. */
   readonly envFiles: readonly string[];
   /** Print one JSON result on stdout, and everything else on stderr (`output.ts`). */
@@ -45,6 +46,7 @@ export function parseInspectRequest(args: readonly string[]): InspectRequest {
     options: {
       path: asked,
       projectDir: path.resolve(directory),
+      compare: given.value('compare'),
       envFiles: given.values('env-file').map((file) => path.resolve(file)),
       json: given.flag('json'),
     },

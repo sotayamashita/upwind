@@ -20,6 +20,7 @@ import { readPreviewSettings } from '../preview/settings.ts';
 import { printable } from '../printable.ts';
 import { answerOf, describeAnswer, type InspectedAnswer, refusalOfPath } from './answer.ts';
 import type { InspectOptions } from './args.ts';
+import { compareDelivery, readBaseline } from './compare.ts';
 
 /**
  * `upwind inspect /path`: one path of the build `upwind build` left, asked of it served on this
@@ -119,6 +120,8 @@ export async function runInspect(options: InspectOptions, io: InspectIo = {}): P
     console.error(`upwind: ${refused}`);
     return 1;
   }
+  const baseline =
+    options.compare === undefined ? undefined : await readBaseline(options.compare, options.path);
   const build = await readBuild(options.projectDir);
   if (build === undefined) {
     recordStage('no-build');
@@ -200,6 +203,20 @@ export async function runInspect(options: InspectOptions, io: InspectIo = {}): P
         answers.map((answer) => (typeof answer === 'string' ? { error: answer } : answer)),
       ),
     });
+    if (baseline !== undefined) {
+      const comparison = REQUESTS.map(([request], index) => {
+        const answer = answers[index];
+        const decision = typeof answer === 'string' ? undefined : answer?.edge.decision;
+        const result = compareDelivery(request, baseline.get(request), decision);
+        console.log(
+          printable(
+            `  ${options.path} — ${request}: ${result.before} → ${result.after} (${result.status})`,
+          ),
+        );
+        return result;
+      });
+      setJson({ comparison });
+    }
     const unanswered = answers.some((answer) => typeof answer === 'string');
     if (unanswered) {
       recordStage('unanswered');

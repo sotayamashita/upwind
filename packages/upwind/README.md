@@ -434,6 +434,18 @@ document match, look for `next check` (`answers[].edge.advice` in JSON). Compare
 before changing cache settings. The browser probe sends `Sec-Fetch-Mode: navigate` and
 `Sec-Fetch-Dest: document`. The anonymous probe omits both.
 
+To compare delivery across builds, save an inspection before the change and keep the JSON
+outside the build directory. Run the second command after rebuilding, locally or in CI.
+
+```bash
+upwind inspect /pricing --json > base.json
+upwind inspect /pricing --compare base.json
+```
+
+Add `--json` to the second command for `comparison`, one result per request. Only a change in
+the edge decision counts as `changed`. Timing, deployment IDs and cache sources can vary between
+requests. A missing or unrecognized decision gives `unknown`. A difference alone exits successfully.
+
 ## `upwind deploy`
 
 ```bash
