@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 import type { CommandArgs } from '../command-args.ts';
+import { environmentRows } from './environment.ts';
 import { collect } from './evidence.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
@@ -12,7 +13,7 @@ const MAX_OUTPUT_BYTES = 16_777_216;
 function measure(args: string[]): unknown {
   const cli = process.argv[1];
   if (cli === undefined) throw new Error('Missing upwind CLI');
-  const run = spawnSync(process.execPath, [cli, ...args, '--json'], {
+  const run = spawnSync(process.execPath, ['--', cli, ...args, '--json'], {
     encoding: 'utf8',
     maxBuffer: MAX_OUTPUT_BYTES,
     env: { ...process.env, UPWIND_TELEMETRY_DISABLED: '1' },
@@ -33,10 +34,15 @@ function revision(directory: string): string | null {
   return git.status === 0 ? git.stdout.trim() : null;
 }
 
-function localInputs(projectDir: string, paths: readonly string[]): unknown[] {
+function localInputs(
+  projectDir: string,
+  paths: readonly string[],
+  envFiles: readonly string[],
+): unknown[] {
   const inputs = [measure(['migrate', '--dry-run', projectDir])];
   const built = existsSync(path.join(projectDir, '.arkor/bundle.json'));
   const routes = built && paths.length === 0 ? ['/'] : paths;
+  const options = envFiles.map((file) => `--env-file=${file}`);
   for (const route of routes) {
     if (
       !route.startsWith('/') ||
@@ -45,7 +51,7 @@ function localInputs(projectDir: string, paths: readonly string[]): unknown[] {
       route.includes('#')
     )
       throw new Error('Supply a local path without a query or fragment');
-    inputs.push(measure(['inspect', route, projectDir]));
+    inputs.push(measure(['inspect', route, projectDir, ...options]));
   }
   return inputs;
 }
@@ -56,11 +62,23 @@ function saved(value: unknown): boolean {
   );
 }
 
+function environmentOptions(args: CommandArgs) {
+  const environment = args.value('environment');
+  if (environment?.trim() === '') throw new Error('Expected a Wrangler environment name');
+  if (environment !== undefined && args.values('input').length > 0)
+    throw new Error('Use --environment without --input');
+  const envFiles = args.values('env-file');
+  if (environment === undefined && envFiles.length > 0)
+    throw new Error('--env-file requires --environment');
+  return { environment, envFiles: envFiles.map((file) => path.resolve(file)) };
+}
+
 async function current(args: CommandArgs): Promise<Snapshot> {
   const [directory = '.', ...rest] = args.positionals;
   if (rest.length > 0) throw new Error('Expected at most one project directory');
   const files = args.values('input');
   const paths = args.values('path');
+  const { environment, envFiles } = environmentOptions(args);
   const commit = args.value('commit');
   if (commit !== undefined && !/^[a-f0-9]{7,64}$/u.test(commit))
     throw new Error('Expected a Git commit ID');
@@ -73,9 +91,11 @@ async function current(args: CommandArgs): Promise<Snapshot> {
     return snapshotOf(inputs[0]);
   }
   if (files.length === 0) {
-    inputs.push(...localInputs(projectDir, paths));
+    inputs.push(...localInputs(projectDir, paths, envFiles));
   }
   const { rows, deploymentId } = collect(inputs);
+  if (environment !== undefined)
+    rows.push(...(await environmentRows(projectDir, environment, envFiles)));
   if (files.length === 0 && rows.every((item) => item.area !== 'Delivery') && paths.length === 0) {
     rows.push({
       area: 'Delivery',

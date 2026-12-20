@@ -33,7 +33,7 @@ export interface WranglerItem {
   readonly readiness: Readiness;
   /** What to do, or why nothing can be. */
   readonly note: string;
-  /** The `deploy.bindings` entry it would be, where it is `ready`: identifiers alone, ids as placeholders. */
+  /** The `deploy.bindings` entry it would be, where it is `ready`: migration reports always use placeholders for resource IDs. */
   readonly binding?: Readonly<Record<string, string>> | undefined;
 }
 
@@ -66,7 +66,7 @@ function placed(scope: string, key: string): string {
 }
 
 /** What one entry of a list comes to, given where it is and the file it is in. */
-type Reading = (entry: Table, at: string, file: string) => WranglerItem;
+type Reading = (entry: Table, at: string, id: (field: string) => string) => WranglerItem;
 
 /** A placeholder for an account resource's id: where it is, never what it is. */
 function idAt(file: string, at: string): string {
@@ -95,14 +95,14 @@ function storageReading(kind: string): Reading {
 const LISTS: readonly (readonly [readonly string[], Reading])[] = [
   [
     ['hyperdrive'],
-    (entry, at, file) => {
+    (entry, at, id) => {
       return {
         at,
         name: text(entry['binding']),
         kind: 'hyperdrive',
         readiness: 'ready',
         note: 'deploy.bindings binds the same configuration; localConnectionString is not used, and upwind dev reaches no account',
-        binding: { type: 'hyperdrive', id: idAt(file, `${at}.id`) },
+        binding: { type: 'hyperdrive', id: id('id') },
       };
     },
   ],
@@ -161,7 +161,7 @@ const LISTS: readonly (readonly [readonly string[], Reading])[] = [
   ],
   [
     ['secrets_store_secrets'],
-    (entry, at, file) => {
+    (entry, at, id) => {
       return {
         at,
         name: text(entry['binding']),
@@ -170,7 +170,7 @@ const LISTS: readonly (readonly [readonly string[], Reading])[] = [
         note: 'deploy.bindings binds the same secret; the deploy’s token needs Secrets Store Edit to bind it',
         binding: {
           type: 'secrets-store-secret',
-          storeId: idAt(file, `${at}.store_id`),
+          storeId: id('store_id'),
           secretName: text(entry['secret_name']) ?? '',
         },
       };
@@ -191,13 +191,22 @@ function listAt(config: Table, keys: readonly string[]): Table[] {
 }
 
 /** What each kind of binding Wrangler takes comes to, in the order its lists are read. */
-function bindingItems(file: string, scope: string, config: Table): WranglerItem[] {
+function bindingItems(
+  file: string,
+  scope: string,
+  config: Table,
+  ids: 'placeholder' | 'compare' = 'placeholder',
+): WranglerItem[] {
   const items: WranglerItem[] = [];
   for (const [keys, reading] of LISTS) {
     const entries = listAt(config, keys);
     for (const [index, entry] of entries.entries()) {
       const at = `${placed(scope, keys.join('.'))}[${String(index)}]`;
-      items.push(reading(entry, at, file));
+      items.push(
+        reading(entry, at, (field) =>
+          ids === 'compare' ? (text(entry[field]) ?? '') : idAt(file, `${at}.${field}`),
+        ),
+      );
     }
   }
   if (isTable(config['images'])) {
@@ -403,14 +412,11 @@ function unreadable(error: unknown): string {
   return `it could not be read (${typeof code === 'string' ? code : 'unknown error'})`;
 }
 
-/**
- * The project's Wrangler configuration, sorted by what can be done with each part: a report, why it
- * could not be read, or nothing where the project has none.
- */
-export async function readWrangler(
+async function wranglerFile(
   projectDir: string,
-  configFile = 'upwind.config.ts',
-): Promise<{ readonly report: WranglerReport } | { readonly why: string } | undefined> {
+): Promise<
+  { readonly file: string; readonly config: Table } | { readonly why: string } | undefined
+> {
   for (const file of WRANGLER_FILES) {
     let source: string;
     try {
@@ -427,7 +433,42 @@ export async function readWrangler(
     if ('why' in read) {
       return { why: `${file}: ${read.why}` };
     }
-    return { report: { file, items: itemsOf(file, read.config, configFile) } };
+    return { file, config: read.config };
   }
   return undefined;
+}
+
+/** Includes account IDs for local comparison. Never serialize these items into a report. */
+export async function wranglerEnvironment(
+  projectDir: string,
+  environment: string,
+): Promise<WranglerItem[]> {
+  const source = await wranglerFile(projectDir);
+  if (source === undefined || 'why' in source)
+    throw new Error('Cannot read the Wrangler configuration for this environment');
+  const { file, config } = source;
+  const env = tableOf(config['env']);
+  const named = Object.hasOwn(env, environment) ? env[environment] : undefined;
+  const selected = environment === 'default' ? config : named;
+  if (!isTable(selected)) throw new Error('Unknown Wrangler environment');
+  return [
+    ...bindingItems(file, '', selected, 'compare'),
+    ...workerItems('', selected, 'upwind.config.ts').filter(
+      (item) => item.readiness === 'unsupported',
+    ),
+  ];
+}
+
+/**
+ * The project's Wrangler configuration, sorted by what can be done with each part: a report, why it
+ * could not be read, or nothing where the project has none.
+ */
+export async function readWrangler(
+  projectDir: string,
+  configFile = 'upwind.config.ts',
+): Promise<{ readonly report: WranglerReport } | { readonly why: string } | undefined> {
+  const source = await wranglerFile(projectDir);
+  if (source === undefined || 'why' in source) return source;
+  const { file, config } = source;
+  return { report: { file, items: itemsOf(file, config, configFile) } };
 }
