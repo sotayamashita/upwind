@@ -89,6 +89,27 @@ function blockerOf(facts: ProjectFacts): string | undefined {
   return facts.node.support === 'unsupported' ? facts.node.note : undefined;
 }
 
+const SINGLE_CRON_JOB = 1;
+
+function cronJobs(count: number): string {
+  return `${String(count)} cron ${count === SINGLE_CRON_JOB ? 'job' : 'jobs'}`;
+}
+
+function cronReview(
+  { upwindConfig, vercel }: ProjectFacts,
+  suggestsConfig: boolean,
+): string | undefined {
+  if (vercel.crons === 0) {
+    return undefined;
+  }
+  if (upwindConfig === undefined) {
+    return suggestsConfig
+      ? `before creating upwind.config.ts, review the ${cronJobs(vercel.crons)} in vercel.json and copy any jobs you need — the new file takes precedence`
+      : undefined;
+  }
+  return `upwind reads ${upwindConfig} instead of vercel.json — review the ${cronJobs(vercel.crons)} in vercel.json and copy any missing jobs to ${upwindConfig}`;
+}
+
 /** What the project brings from Vercel, in a few words. */
 function vercelOf(facts: ProjectFacts): string {
   if (facts.vercel.invalid.length > 0) {
@@ -97,12 +118,11 @@ function vercelOf(facts: ProjectFacts): string {
   if (!facts.vercel.config) {
     return 'a linked project';
   }
-  const jobs = facts.vercel.crons === 1 ? 'job' : 'jobs';
   const source =
     facts.upwindConfig === undefined
       ? 'upwind reads its crons'
       : `upwind reads ${facts.upwindConfig} instead of vercel.json`;
-  return `vercel.json, with ${String(facts.vercel.crons)} cron ${jobs}, kept as it is — ${source}`;
+  return `vercel.json, with ${cronJobs(facts.vercel.crons)}, kept as it is — ${source}`;
 }
 
 function sayFacts(facts: ProjectFacts): void {
@@ -146,11 +166,20 @@ function sayWrangler(report: WranglerReport): void {
   }
 }
 
-/** The `deploy.bindings` entries the ready items would be, as they are written in upwind.config.ts. */
-function bindingsSnippet(items: readonly WranglerItem[]): string[] {
+/** The `deploy.bindings` entries the ready items would be, in the project’s config format. */
+function bindingsSnippet(items: readonly WranglerItem[], configFile: string | undefined): string[] {
   const ready = items.filter((item) => item.readiness === 'ready' && item.binding !== undefined);
   if (ready.length === 0) {
     return [];
+  }
+  if (configFile !== undefined && configFile !== 'upwind.config.ts') {
+    const entries = ready.map(
+      (item) => `${JSON.stringify(item.name ?? 'BINDING')}: ${JSON.stringify(item.binding)}`,
+    );
+    return [
+      `add to deploy.bindings in ${configFile}, with each id from where it says:`,
+      `  { ${entries.join(', ')} }`,
+    ];
   }
   return [
     'add to upwind.config.ts, with each id from where it says:',
@@ -203,7 +232,7 @@ function remaining(
     );
   }
   const items = wrangler?.items ?? [];
-  const snippet = bindingsSnippet(items);
+  const snippet = bindingsSnippet(items, facts.upwindConfig);
   if (snippet.length > 0) {
     steps.push(snippet.join('\n     '));
   }
@@ -214,11 +243,12 @@ function remaining(
       steps.push(`${file} ${named}: ${item.note}`);
     }
   }
-  if (facts.upwindConfig !== undefined && facts.vercel.crons > 0) {
-    const jobs = facts.vercel.crons === 1 ? 'job' : 'jobs';
-    steps.push(
-      `upwind reads ${facts.upwindConfig} instead of vercel.json — review the ${String(facts.vercel.crons)} cron ${jobs} in vercel.json and copy any missing jobs to ${facts.upwindConfig}`,
-    );
+  const review = cronReview(
+    facts,
+    snippet.length > 0 || items.some((item) => item.kind === 'cron'),
+  );
+  if (review !== undefined) {
+    steps.push(review);
   }
   if (facts.openNext.contextCalls.length > 0) {
     steps.push(
@@ -368,7 +398,7 @@ export async function runMigrate(options: MigrateOptions, io: MigrateIo = {}): P
     complain(`upwind: ${blocked}; nothing was changed`);
     return 1;
   }
-  const wranglerRead = await readWrangler(options.projectDir);
+  const wranglerRead = await readWrangler(options.projectDir, facts.upwindConfig);
   if (wranglerRead !== undefined && 'why' in wranglerRead) {
     recordStage('wrangler-unread');
     setJson({ blocked: wranglerRead.why });
