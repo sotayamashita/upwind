@@ -21,6 +21,13 @@ const app = {
 };
 
 describe('report sizes', () => {
+  it('allows timestamps in relative module names', async () => {
+    const name = 'data/2024-01-01T10:00:00.json';
+    const rows = await sizeRows(build({ app: { ...app, modules: [{ name, bytes: 15 }] } }));
+
+    expect(rows).toContainEqual(expect.objectContaining({ check: `Module ${name}` }));
+  });
+
   it('reports every Function and module by its stable key, excluding the split plan and source paths', async () => {
     const rows = await sizeRows(
       build({ app, plan: {}, middleware: { size: { bytes: 3 }, modules: [] } }),
@@ -44,7 +51,7 @@ describe('report sizes', () => {
       { app: { ...app, modules: [{ name: '/private/secret', bytes: 5 }] } },
       { app: { ...app, modules: [...app.modules, ...app.modules] } },
     ]) {
-      await expect(sizeRows(build(data))).rejects.toThrow(/^Invalid \.arkor\/dependencies.json$/u);
+      await expect(sizeRows(build(data))).rejects.toThrow(/^Invalid \.arkor\/dependencies\.json$/u);
     }
   });
 });

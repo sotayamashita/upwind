@@ -53,23 +53,50 @@ export async function readJson(file: string): Promise<unknown> {
   }
 }
 
+const measured = (row: Row) => row.check === 'Function' || row.check.startsWith('Module ');
+const bytes = (text: string) => /^\d+$/u.test(text) && Number.isSafeInteger(Number(text));
+
 export function snapshotOf(value: unknown): Snapshot {
   const parsed = snapshotSchema.safeParse(value);
   if (!parsed.success) throw new Error('Expected an Upwind report snapshot (version 1)');
-  indexed(parsed.data.rows);
+  const removed = parsed.data.removedSizes ?? [];
+  const all = removed.length === 0 ? parsed.data.rows : [...parsed.data.rows, ...removed];
+  indexed(all);
   const sizes = parsed.data.rows.filter((item) => item.area === 'Size');
+  const compared = sizes.some((row) => row.deltaBytes !== undefined);
   const functions = new Set(
     sizes.filter((item) => item.check === 'Function').map((item) => item.name),
   );
-  for (const row of sizes) {
-    if (
-      !functions.has(row.name) ||
-      (row.check !== 'Function' && !row.check.startsWith('Module ')) ||
-      !/^\d+$/u.test(row.value) ||
-      !Number.isSafeInteger(Number(row.value))
-    ) {
-      throw new Error('Expected Function and module byte counts in size report');
-    }
+  const previousFunctions = new Set(
+    all
+      .filter((row) => row.area === 'Size' && row.check === 'Function' && row.before !== undefined)
+      .map((row) => row.name),
+  );
+  // Removed entries feed the same totals as current ones, so a saved file is held to both.
+  if (
+    sizes.some((row) => {
+      return (
+        !functions.has(row.name) ||
+        !measured(row) ||
+        !bytes(row.value) ||
+        (row.before !== undefined &&
+          (!compared || !bytes(row.before) || !previousFunctions.has(row.name))) ||
+        (compared && row.deltaBytes !== Number(row.value) - Number(row.before ?? 0))
+      );
+    }) ||
+    removed.some((row) => {
+      return (
+        !compared ||
+        row.area !== 'Size' ||
+        !previousFunctions.has(row.name) ||
+        !measured(row) ||
+        row.value !== 'Removed' ||
+        !bytes(row.before ?? '') ||
+        row.deltaBytes !== -Number(row.before)
+      );
+    })
+  ) {
+    throw new Error('Expected Function and module byte counts in size report');
   }
   return parsed.data;
 }
@@ -86,9 +113,10 @@ export function compare(current: Snapshot, baseline: Snapshot): Snapshot {
   const rows: Row[] = current.rows.map((row) => {
     const item = { ...row, before: undefined, deltaBytes: undefined };
     if (item.state === 'changed') item.state = 'ok';
-    const prior = previous.get(identity(item));
+    const key = identity(item);
+    const prior = previous.get(key);
     if (compareSizes && item.area === 'Size') {
-      previous.delete(identity(item));
+      previous.delete(key);
       return {
         ...item,
         before: prior?.value,

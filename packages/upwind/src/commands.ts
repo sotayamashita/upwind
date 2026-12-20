@@ -199,7 +199,7 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
       },
       {
         long: 'sizes',
-        description: 'Include uncompressed Function and module sizes from a local build',
+        description: 'Include uncompressed Function and module sizes',
       },
       {
         long: 'format',

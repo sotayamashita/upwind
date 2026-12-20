@@ -11,7 +11,7 @@ const label = z
   .refine((name) => {
     return (
       !path.win32.isAbsolute(name) &&
-      !name.includes(':') &&
+      !/^[A-Za-z][\w+.-]*:/u.test(name) &&
       !name.includes('?') &&
       !name.includes('\\') &&
       !name.split('/').includes('..') &&

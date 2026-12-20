@@ -38,6 +38,55 @@ function inspection(decision: string) {
   });
 }
 
+function sizeComparison() {
+  const dir = projectDir();
+  writeFileSync(
+    path.join(dir, 'package.json'),
+    JSON.stringify({ dependencies: { next: '16.5.0' } }),
+  );
+  const dependencies = path.join(dir, '.arkor/dependencies.json');
+  writeFileSync(
+    dependencies,
+    JSON.stringify({
+      app: {
+        size: { bytes: 70 },
+        modules: [
+          { name: 'removed.js', bytes: 50 },
+          { name: 'shared.js', bytes: 20 },
+        ],
+      },
+      retired: { size: { bytes: 10 }, modules: [] },
+    }),
+  );
+  const before = run(dir, '--sizes', '--format', 'json');
+
+  const tiny = Array.from({ length: 100 }, (_, i) => ({ name: `tiny-${i}.js`, bytes: 1 }));
+  writeFileSync(
+    dependencies,
+    JSON.stringify({
+      app: {
+        size: { bytes: 180 },
+        modules: [...tiny, { name: 'shared.js', bytes: 65 }, { name: 'added.js', bytes: 15 }],
+      },
+      worker: { size: { bytes: 12 }, modules: [{ name: 'shared.js', bytes: 12 }] },
+    }),
+  );
+  const after = run(
+    dir,
+    '--sizes',
+    '--format',
+    'json',
+    '--compare',
+    save(JSON.parse(before.stdout)),
+  );
+
+  expect(after.status).toBe(0);
+
+  const report = snapshotOf(JSON.parse(after.stdout));
+
+  return { report, tiny };
+}
+
 describe('upwind report', () => {
   it('compares matching requests and keeps cache evidence apart from the delivery verdict', () => {
     const before = run('--format', 'json', '--input', inspection('static-page'));
@@ -104,50 +153,7 @@ describe('upwind report', () => {
   });
 
   it('compares measured sizes, counts each Function once and shows the largest module growth', () => {
-    const dir = projectDir();
-    writeFileSync(
-      path.join(dir, 'package.json'),
-      JSON.stringify({ dependencies: { next: '16.5.0' } }),
-    );
-    const dependencies = path.join(dir, '.arkor/dependencies.json');
-    writeFileSync(
-      dependencies,
-      JSON.stringify({
-        app: {
-          size: { bytes: 70 },
-          modules: [
-            { name: 'removed.js', bytes: 50 },
-            { name: 'shared.js', bytes: 20 },
-          ],
-        },
-        retired: { size: { bytes: 10 }, modules: [] },
-      }),
-    );
-    const before = run(dir, '--sizes', '--format', 'json');
-
-    const tiny = Array.from({ length: 100 }, (_, i) => ({ name: `tiny-${i}.js`, bytes: 1 }));
-    writeFileSync(
-      dependencies,
-      JSON.stringify({
-        app: {
-          size: { bytes: 180 },
-          modules: [...tiny, { name: 'shared.js', bytes: 65 }, { name: 'added.js', bytes: 15 }],
-        },
-        worker: { size: { bytes: 12 }, modules: [{ name: 'shared.js', bytes: 12 }] },
-      }),
-    );
-    const after = run(
-      dir,
-      '--sizes',
-      '--format',
-      'json',
-      '--compare',
-      save(JSON.parse(before.stdout)),
-    );
-
-    expect(after.status).toBe(0);
-
-    const report = snapshotOf(JSON.parse(after.stdout));
+    const { report, tiny } = sizeComparison();
 
     expect(report.rows.filter((row) => row.area === 'Size')).toMatchObject([
       { name: 'app', check: 'Function', before: '70', value: '180', deltaBytes: 110 },
@@ -161,7 +167,35 @@ describe('upwind report', () => {
       { name: 'app', check: 'Module removed.js', before: '50', deltaBytes: -50 },
       { name: 'retired', check: 'Function', before: '10', deltaBytes: -10 },
     ]);
+  });
 
+  it('rejects altered totals and duplicate removals in a saved report', () => {
+    const { report } = sizeComparison();
+
+    expect(() =>
+      snapshotOf({ ...report, removedSizes: [{ ...report.removedSizes?.[0], value: '999' }] }),
+    ).toThrow('byte counts');
+
+    const removed = report.removedSizes ?? [];
+
+    expect(() => snapshotOf({ ...report, removedSizes: [...removed, ...removed] })).toThrow(
+      'Duplicate',
+    );
+
+    for (const change of [{ deltaBytes: 50 }, { name: 'missing' }]) {
+      expect(() => snapshotOf({ ...report, removedSizes: [{ ...removed[0], ...change }] })).toThrow(
+        'byte counts',
+      );
+    }
+    const rows = report.rows.map((row) =>
+      row.check === 'Module shared.js' ? { ...row, deltaBytes: 0 } : row,
+    );
+
+    expect(() => snapshotOf({ ...report, rows })).toThrow('byte counts');
+  });
+
+  it('renders the largest increases and compares saved measurements again', () => {
+    const { report } = sizeComparison();
     const file = save(report);
     for (const format of ['html', 'markdown']) {
       const result = run('--input', file, '--format', format);

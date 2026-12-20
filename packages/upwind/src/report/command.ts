@@ -87,14 +87,13 @@ async function current(args: CommandArgs): Promise<Snapshot> {
       detail: 'Run upwind build before inspecting routes.',
     });
   }
-  if (args.flag('sizes')) rows.push(...(await sizeRows(projectDir)));
   return snapshotOf({
     command: 'report',
     version: 1,
     createdAt: new Date().toISOString(),
     commit: commit ?? (files.length === 0 ? revision(projectDir) : null),
     deploymentId,
-    rows,
+    rows: args.flag('sizes') ? [...rows, ...(await sizeRows(projectDir))] : rows,
   });
 }
 
