@@ -8,6 +8,7 @@ import { refusalOfPath } from '../inspect/answer.ts';
 import { isRecord } from '../migrate/files.ts';
 import { environmentRows } from './environment.ts';
 import { collect } from './evidence.ts';
+import { historyOf } from './history.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
 import { sizeRows } from './sizes.ts';
@@ -142,6 +143,8 @@ export async function runReport(args: CommandArgs): Promise<number> {
   const baseline = file === undefined ? undefined : await readSnapshot(file);
   const measured = await current(args);
   const report = baseline === undefined ? measured : compare(measured, baseline);
+  const history = await historyOf(args.values('history'), report);
+  if (history.length > 0) report.history = history;
   process.stdout.write(`${formatter(report)}\n`);
   return report.rows.some((item) => item.state === 'failed') ? 1 : 0;
 }

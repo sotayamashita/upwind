@@ -4,6 +4,7 @@ import * as z from '@stayingupwind/core/schema';
 
 import { DECISIONS } from '../inspect/answer.ts';
 import { compareDelivery } from '../inspect/compare.ts';
+import { trendSchema } from './trend.ts';
 
 const rowSchema = z.object({
   area: z.string(),
@@ -25,6 +26,7 @@ const snapshotSchema = z.object({
   commit: z.string().nullable(),
   deploymentId: z.string().optional(),
   baseCommit: z.string().nullable().optional(),
+  history: z.array(trendSchema).optional(),
   rows: z.array(rowSchema).min(1),
   removedSizes: z.array(rowSchema).optional(),
 });
@@ -34,7 +36,7 @@ function identity(item: Row): string {
   return JSON.stringify([item.area, item.name, item.check]);
 }
 
-function indexed(rows: readonly Row[]): Map<string, Row> {
+export function indexed(rows: readonly Row[]): Map<string, Row> {
   const result = new Map<string, Row>();
   for (const item of rows) {
     const key = identity(item);

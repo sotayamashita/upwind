@@ -1,8 +1,7 @@
 import { escapeHtml as h, escapeMarkdown as md } from './escape.ts';
+import { historyHtml, historyMarkdown, SHORT_COMMIT as SHORT_SHA } from './history.ts';
 import type { Row, Snapshot } from './model.ts';
 import { displayRows } from './sizes.ts';
-
-const SHORT_SHA = 10;
 
 function heading(report: Snapshot): string {
   const revision = report.commit?.slice(0, SHORT_SHA) ?? 'Unrecorded revision';
@@ -46,6 +45,8 @@ export function markdown(report: Snapshot): string {
       `| ${[item.area, item.name, item.check, item.before ?? '—', item.value, item.state, item.detail].map((cell) => md(cell)).join(' | ')} |`,
     );
   }
+  const trends = historyMarkdown(report.history ?? []);
+  if (trends !== '') lines.push('', trends);
   return lines.join('\n');
 }
 
@@ -106,6 +107,7 @@ export function html(report: Snapshot): string {
 <button type="button">Show evidence</button><output aria-live="polite">${rows.length} shown</output></nav>
 <table aria-label="Observations"><thead><tr><th>Subject</th><th>Check</th><th>Before</th><th>Current</th><th>Result</th><th>Details</th></tr></thead>
 <tbody>${rows.map((item) => entry(item)).join('')}</tbody></table>
+${historyHtml(report.history ?? [])}
 <footer>Next.js cache hits and edge delivery decisions are separate observations. A dash means no matching baseline.</footer>
 </main><script>
 const search=document.querySelector('input'),[area,result]=document.querySelectorAll('select');
