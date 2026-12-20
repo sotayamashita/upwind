@@ -59,6 +59,12 @@ const COMMITTED_AT = T0 + 1200;
 const NEXT_VISIT_AT = T0 + 1600;
 /** Long after everything a visit set off is over. */
 const LATER = T0 + 10_000;
+/**
+ * The turns a follow-up's read is given to claim its slot once its timer fires: more than the one it
+ * takes, so a claim moved a turn or two later still passes, and few enough that one never made
+ * fails at once.
+ */
+const CLAIM_TURNS = 8;
 const SUFFIX = '<script>resumed()</script></body></html>';
 const OUTCOME_HEADER = 'x-arkor-cache-outcome';
 const REGENERATE_HEADER = 'x-arkor-regenerate';
@@ -308,7 +314,7 @@ function regenerationsAsked(): (string | undefined)[] {
  * to come when this returns.
  */
 async function untilReadHolds(edge: EdgeContext, key: string): Promise<void> {
-  for (let turn = 0; turn < 8; turn += 1) {
+  for (let turn = 0; turn < CLAIM_TURNS; turn += 1) {
     const free = claimBackgroundRecord(edge.runtime, key);
     if (free === undefined) return;
     free();
