@@ -218,7 +218,7 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         long: 'history',
         value: 'file',
         repeatable: true,
-        description: 'Add an earlier report snapshot to the trends',
+        description: 'Add a report to the history',
       },
       {
         long: 'commit',
