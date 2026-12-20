@@ -62,13 +62,8 @@ async function localGet(url: URL, headers: Readonly<Record<string, string>>, sig
     get(url, { headers, signal }, resolve).on('error', reject);
   });
   const received = new Headers();
-  for (const [key, values] of Object.entries(response.headersDistinct)) {
-    if (values === undefined) {
-      continue;
-    }
-    for (const value of values) {
-      received.append(key, value);
-    }
+  for (let at = 0; at + 1 < response.rawHeaders.length; at += 2) {
+    received.append(response.rawHeaders[at] ?? '', response.rawHeaders[at + 1] ?? '');
   }
   return { status: response.statusCode ?? 0, headers: received, body: Readable.toWeb(response) };
 }
