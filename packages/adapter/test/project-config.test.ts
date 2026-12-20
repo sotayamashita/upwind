@@ -96,6 +96,7 @@ describe("a project's deploy settings", () => {
       checks: [
         '/',
         { path: '/checkout', expect: [200] },
+        { path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' },
         { path: '/account', expect: [302, 307] },
         { path: '/api/private', expect: [401] },
       ],
@@ -110,6 +111,8 @@ describe("a project's deploy settings", () => {
 
   it('refuse a check that would pass a server error, or that expects nothing', async () => {
     for (const check of [
+      { path: '/', expect: [200], contentType: 'text/*' },
+      { path: '/', expect: [200], contentType: 'text/html; charset=UTF-8' },
       { path: '/', expect: [500] },
       { path: '/', expect: [503] },
       { path: '/', expect: [] },

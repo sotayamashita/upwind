@@ -498,6 +498,10 @@ account, and says what a deploy would make there, changing nothing.
   and not confirmed (exit `3`). `deploy.checks` takes `{ path, expect: [200] }` beside a path, for a
   path meant to answer with one status. `--json` prints one JSON result on stdout, and a failed run
   ends with a summary to share that holds no path, account, secret or log.
+- To catch a login page returned in place of a feed, use
+  `{ path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' }` in `deploy.checks`.
+  Preview, deploy and rollback check the media type without regard to case or parameters such as
+  `charset`. Missing or ambiguous types fail. Omit `contentType` to check the status alone.
 - **After a new deployment goes live, a terminal may be asked once** whether to star
   `arkorlab/upwind` with the `gh` you are signed in to (`[y/N]`); only `y` and Enter runs `gh api -X
   PUT /user/starred/arkorlab/upwind --hostname github.com`, nothing reaches GitHub before it, and the

@@ -233,7 +233,17 @@ const expectedStatusesSchema = z
   .min(1)
   .max(MAX_EXPECTED_STATUSES);
 const expectingCheckSchema = z
-  .object({ path: checkPathSchema, expect: expectedStatusesSchema })
+  .object({
+    path: checkPathSchema,
+    expect: expectedStatusesSchema,
+    contentType: z
+      .string()
+      .regex(
+        /^[a-z0-9][\w!#$&^.+-]{0,126}\/[a-z0-9][\w!#$&^.+-]{0,126}$/iu,
+        'expected a media type such as application/json',
+      )
+      .optional(),
+  })
   .strict();
 const checkSchema = z.union([checkPathSchema, expectingCheckSchema]);
 

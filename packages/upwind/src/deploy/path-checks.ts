@@ -19,7 +19,11 @@ import { EDGE_DEBUG_HEADER } from '@stayingupwind/core/request';
 /** A check as the project's configuration writes it: a path, or a path and the statuses it expects. */
 export type DeployCheck =
   | string
-  | { readonly path: string; readonly expect?: readonly number[] | undefined };
+  | {
+      readonly path: string;
+      readonly expect?: readonly number[] | undefined;
+      readonly contentType?: string | undefined;
+    };
 
 /** How one path was answered, and how that was judged. */
 export interface CheckResult {
@@ -28,6 +32,8 @@ export interface CheckResult {
   readonly expect: readonly number[] | undefined;
   /** The status it was answered with; none where it was not answered. */
   readonly status: number | undefined;
+  readonly expectedContentType?: string;
+  readonly contentType?: string | null;
   readonly ok: boolean;
   /** Why it failed, as a sentence that names the path; none where it passed. */
   readonly reason: string | undefined;
@@ -71,7 +77,29 @@ function result(
   check: DeployCheck,
   status: number | undefined,
   reason: string | undefined,
+  headers?: Headers,
 ): CheckResult {
+  if (typeof check !== 'string' && check.contentType !== undefined) {
+    const expectedContentType = check.contentType.toLowerCase();
+    const raw = headers?.get('content-type') ?? '';
+    const contentType = raw.includes(',')
+      ? null
+      : (/^([\w!#$&^.+-]+\/[\w!#$&^.+-]+)\s*(?:;|$)/iu.exec(raw)?.[1]?.toLowerCase() ?? null);
+    const failure =
+      reason ??
+      (contentType === expectedContentType
+        ? undefined
+        : `${check.path} returned ${contentType ?? 'no single Content-Type'}, expected ${expectedContentType}`);
+    return {
+      path: check.path,
+      expect: check.expect,
+      status,
+      ok: failure === undefined,
+      reason: failure,
+      expectedContentType,
+      contentType,
+    };
+  }
   return { path: pathOf(check), expect: expectOf(check), status, ok: reason === undefined, reason };
 }
 
@@ -111,7 +139,7 @@ export async function askPath(
       signal: stop === undefined ? timeout : AbortSignal.any([timeout, stop]),
     });
     await response.body?.cancel();
-    return result(check, response.status, judged(check, response));
+    return result(check, response.status, judged(check, response), response.headers);
   } catch (error) {
     if (stop?.aborted === true) {
       return undefined;
@@ -141,6 +169,10 @@ export async function askPaths(
 
 /** One line for a result: `/checkout 404, expected 200 — failed`. */
 export function describeResult(checked: CheckResult): string {
+  if (checked.expectedContentType !== undefined) {
+    if (checked.reason !== undefined) return checked.reason;
+    return `${checked.path} ${String(checked.status)} ${checked.expectedContentType} — passed`;
+  }
   const answered = checked.status === undefined ? 'no answer' : String(checked.status);
   return `${checked.path} ${answered}, expected ${expectation(checked)} — ${checked.ok ? 'passed' : 'failed'}`;
 }
