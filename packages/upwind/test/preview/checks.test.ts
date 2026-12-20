@@ -19,6 +19,11 @@ function site(answers: ReadonlyMap<string, () => Response>): typeof fetch {
 describe('the paths a deploy asks, asked of a preview', () => {
   it.each([
     ['Application/RSS+XML; charset=utf-8', true],
+    ['application/rss+xml; profile="a,b"', true],
+    ['application/rss+xml; title="a\\",b"', true],
+    ['application/rss+xml; profile="a,b", text/html', false],
+    ['application/rss+xml; profile="a, text/html', false],
+    ['application/rss+xml\u{A0}', false],
     ['text/html', false],
     ['application/rss+xml, text/html', false],
     ['application/rss+xml; charset=utf-8, text/html', false],

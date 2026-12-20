@@ -10,13 +10,17 @@ import { EDGE_DEBUG_HEADER } from '@stayingupwind/core/request';
  * its status is not one of those it expects — a redirect it means to send, a 401 a signed-out
  * visitor is meant to get, a 200 a page is meant to answer with rather than a 404. The first three
  * hold whatever a check expects: `expect` names statuses below 500 alone (the adapter's schema), and
- * an answer with no deployment behind it fails even where its status is one expected.
+ * an answer with no deployment behind it fails even where its status is one expected. A check that
+ * names a `contentType` fails as well where the answer is not of that one media type.
  *
  * Each is asked once, without following a redirect, with nothing of the person running it — no
  * cookie, no credential — and only of the site the deployment is reached at.
  */
 
-/** A check as the project's configuration writes it: a path, or a path and the statuses it expects. */
+/**
+ * A check as the project's configuration writes it: a path, or a path with the statuses and the
+ * media type it expects.
+ */
 export type DeployCheck =
   | string
   | {
@@ -32,7 +36,9 @@ export interface CheckResult {
   readonly expect: readonly number[] | undefined;
   /** The status it was answered with; none where it was not answered. */
   readonly status: number | undefined;
+  /** The media type `deploy.checks` expects of it, in lower case; absent where it names none. */
   readonly expectedContentType?: string;
+  /** The media type it was answered with, where one is expected; `null` where it named no single one. */
   readonly contentType?: string | null;
   readonly ok: boolean;
   /** Why it failed, as a sentence that names the path; none where it passed. */
@@ -50,6 +56,20 @@ export function pathOf(check: DeployCheck): string {
 
 export function expectOf(check: DeployCheck): readonly number[] | undefined {
   return typeof check === 'string' ? undefined : check.expect;
+}
+
+/** The media type a check expects, in lower case. */
+function contentTypeOf(check: DeployCheck): string | undefined {
+  return typeof check === 'string' ? undefined : check.contentType?.toLowerCase();
+}
+
+/** The one media type an answer names, in lower case; none where it names none, or several. */
+function mediaTypeOf(headers: Headers | undefined): string | null {
+  const raw = headers?.get('content-type') ?? '';
+  // A comma can belong to a quoted parameter, including after an escaped quote.
+  const type = /^([\w!#$&^.+-]+\/[\w!#$&^.+-]+)[\t ]*(?:;|$)/u.exec(raw);
+  if (!type || !/^(?:[^",]|"(?:[^"\\]|\\.)*")*$/u.test(raw.slice(type[0].length))) return null;
+  return type[1]?.toLowerCase() ?? null;
 }
 
 /** The statuses, as a sentence lists them: `200`, `301 or 308`, `200, 304 or 404`. */
@@ -79,28 +99,18 @@ function result(
   reason: string | undefined,
   headers?: Headers,
 ): CheckResult {
-  if (typeof check !== 'string' && check.contentType !== undefined) {
-    const expectedContentType = check.contentType.toLowerCase();
-    const raw = headers?.get('content-type') ?? '';
-    const contentType = raw.includes(',')
-      ? null
-      : (/^([\w!#$&^.+-]+\/[\w!#$&^.+-]+)\s*(?:;|$)/iu.exec(raw)?.[1]?.toLowerCase() ?? null);
-    const failure =
-      reason ??
-      (contentType === expectedContentType
-        ? undefined
-        : `${check.path} returned ${contentType ?? 'no single Content-Type'}, expected ${expectedContentType}`);
-    return {
-      path: check.path,
-      expect: check.expect,
-      status,
-      ok: failure === undefined,
-      reason: failure,
+  const expectedContentType = contentTypeOf(check);
+  return {
+    path: pathOf(check),
+    expect: expectOf(check),
+    status,
+    ok: reason === undefined,
+    reason,
+    ...(expectedContentType !== undefined && {
       expectedContentType,
-      contentType,
-    };
-  }
-  return { path: pathOf(check), expect: expectOf(check), status, ok: reason === undefined, reason };
+      contentType: mediaTypeOf(headers),
+    }),
+  };
 }
 
 /** Why an answer fails the check; nothing where it passes. */
@@ -117,6 +127,11 @@ function judged(check: DeployCheck, response: Response): string | undefined {
   const expected = expectOf(check);
   if (expected !== undefined && !expected.includes(status)) {
     return `${path} was answered with ${String(status)}, and deploy.checks expects ${statusList(expected)}`;
+  }
+  const expectedContentType = contentTypeOf(check);
+  const contentType = mediaTypeOf(response.headers);
+  if (expectedContentType !== undefined && contentType !== expectedContentType) {
+    return `${path} returned ${contentType ?? 'no single Content-Type'}, expected ${expectedContentType}`;
   }
   return undefined;
 }
@@ -170,7 +185,9 @@ export async function askPaths(
 /** One line for a result: `/checkout 404, expected 200 — failed`. */
 export function describeResult(checked: CheckResult): string {
   if (checked.expectedContentType !== undefined) {
-    if (checked.reason !== undefined) return checked.reason;
+    if (checked.reason !== undefined) {
+      return checked.reason;
+    }
     return `${checked.path} ${String(checked.status)} ${checked.expectedContentType} — passed`;
   }
   const answered = checked.status === undefined ? 'no answer' : String(checked.status);

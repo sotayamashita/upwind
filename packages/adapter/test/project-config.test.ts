@@ -113,6 +113,8 @@ describe("a project's deploy settings", () => {
     for (const check of [
       { path: '/', expect: [200], contentType: 'text/*' },
       { path: '/', expect: [200], contentType: 'text/html; charset=UTF-8' },
+      // U+017F, which a case-insensitive Unicode pattern reads as a letter.
+      { path: '/', expect: [200], contentType: 'application/rſſ+xml' },
       { path: '/', expect: [500] },
       { path: '/', expect: [503] },
       { path: '/', expect: [] },

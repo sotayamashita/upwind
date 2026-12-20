@@ -226,7 +226,7 @@ const checkPathSchema = z
  * does, or where it is answered with a server error — or a path and the statuses it expects, which
  * fails as well where it is answered with any other. `expect` names statuses below 500 alone: a
  * server error is a failure whatever a check says, and an answer with no deployment behind it fails
- * whatever its status.
+ * whatever its status. `contentType` names the one media type the answer must be of as well.
  */
 const expectedStatusesSchema = z
   .array(z.number().int().min(MIN_EXPECTED_STATUS).max(MAX_EXPECTED_STATUS))
@@ -239,7 +239,8 @@ const expectingCheckSchema = z
     contentType: z
       .string()
       .regex(
-        /^[a-z0-9][\w!#$&^.+-]{0,126}\/[a-z0-9][\w!#$&^.+-]{0,126}$/iu,
+        // No `i` flag: beside `u` it would have `\w` take U+017F and U+212A as letters.
+        /^[A-Za-z0-9][\w!#$&^.+-]{0,126}\/[A-Za-z0-9][\w!#$&^.+-]{0,126}$/u,
         'expected a media type such as application/json',
       )
       .optional(),
@@ -274,7 +275,8 @@ const deploySchema = z
     images: z.boolean().optional(),
     /**
      * What a new deployment is asked for before it is made the live one; `/` when absent. Each is a
-     * path, or `{ path, expect }` with the statuses that path is meant to answer with.
+     * path, or `{ path, expect }` with the statuses that path is meant to answer with, and a
+     * `contentType` where it is meant to answer with one media type.
      */
     checks: z.array(checkSchema).min(1).max(MAX_CHECKS).optional(),
     /** A nonce the edge mints for each document, as a deployment's policy would carry one. */
