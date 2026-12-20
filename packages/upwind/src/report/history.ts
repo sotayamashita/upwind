@@ -1,3 +1,4 @@
+import { DECISIONS } from '../inspect/answer.ts';
 import { compareDelivery } from '../inspect/compare.ts';
 import { escapeHtml, escapeMarkdown } from './escape.ts';
 import { indexed, readSnapshot, type Row, type Snapshot } from './model.ts';
@@ -13,17 +14,17 @@ function cache(row: Row): string | undefined {
 
 function delivery(point: Trend, row: Row, old: Row | undefined): void {
   const { name, check, value } = row;
-  const comparison = compareDelivery(check, old?.value, value);
-  if (comparison.after !== 'unknown') {
+  const { before, after, status } = compareDelivery(check, old?.value, value);
+  if (after !== 'unknown') {
     point.deliveries += 1;
-    if (value === 'passthrough') point.passthrough += 1;
+    if (after === 'passthrough') point.passthrough += 1;
   }
-  if (comparison.status === 'changed') {
+  if (status === 'changed') {
     point.changes.push({
       name,
       check,
-      change: `${comparison.before} → ${value}`,
-      review: STORED.has(comparison.before) && value === 'passthrough',
+      change: `${before} → ${after}`,
+      review: STORED.has(before) && after === 'passthrough',
     });
   }
   const now = cache(row);
@@ -62,6 +63,31 @@ function weigh(point: Trend, row: Row, old: Row | undefined): void {
     });
 }
 
+function wasPassing(row: Row | undefined): boolean {
+  if (row === undefined || row.state === 'failed') return false;
+  // --compare can mark a known delivery unknown when its baseline was unknown.
+  return (
+    row.state !== 'unknown' || (row.area === 'Delivery' && Object.hasOwn(DECISIONS, row.value))
+  );
+}
+
+function lostResponse(row: Row, previous: Map<string, Row>, rows: readonly Row[]): boolean {
+  if (row.area !== 'Run' || !row.name.startsWith('/')) return false;
+  if (
+    rows.some(
+      (item) =>
+        item.area === 'Delivery' &&
+        item.name === row.name &&
+        item.state === 'failed' &&
+        Object.hasOwn(DECISIONS, item.value),
+    )
+  )
+    return false;
+  return previous
+    .values()
+    .some((prior) => prior.area === 'Delivery' && prior.name === row.name && wasPassing(prior));
+}
+
 function sample(snapshot: Snapshot, previous: Map<string, Row>): Trend {
   const { createdAt, commit } = snapshot;
   const point: Trend = {
@@ -78,13 +104,14 @@ function sample(snapshot: Snapshot, previous: Map<string, Row>): Trend {
   for (const [key, row] of indexed(snapshot.rows)) {
     const old = previous.get(key);
     const { name, check, state, area } = row;
+    // HTTP errors can still carry both delivery and cache headers.
+    if (area === 'Delivery') delivery(point, row, old);
     if (state === 'failed') {
       point.failures += 1;
-      if (old !== undefined && old.state !== 'failed' && old.state !== 'unknown')
+      if (wasPassing(old) || (old === undefined && lostResponse(row, previous, snapshot.rows)))
         point.changes.push({ name, check, change: 'New failure', review: true });
       continue;
     }
-    if (area === 'Delivery') delivery(point, row, old?.state === 'failed' ? undefined : old);
     if (area === 'Size' && check === 'Function' && state !== 'unknown') weigh(point, row, old);
   }
   return point;
@@ -103,7 +130,7 @@ export async function historyOf(files: readonly string[], current: Snapshot): Pr
   });
 }
 
-const SHORT_COMMIT = 10;
+export const SHORT_COMMIT = 10;
 const COLUMNS = [
   'Captured (UTC)',
   'Commit',
@@ -171,7 +198,7 @@ function historyRow(point: Trend, peak: number): string {
     '',
     meter(point.passthrough, point.deliveries),
     meter(point.hits, point.cacheAnswers),
-    meter(point.bytes ?? 0, point.bytes === null ? 0 : peak),
+    point.bytes === null ? '' : meter(point.bytes, peak),
     '',
   ];
   const data = cells
@@ -194,14 +221,14 @@ export function historyHtml(history: readonly Trend[]): string {
   const entries = history.map((point) => historyRow(point, peak)).join('');
   return `<section class="report-history"><style>
 .report-history{margin-block:2rem}
-.report-history ol{margin:0;padding:0;list-style:none;background:white;border:1px solid #d9dfdb;border-radius:10px}
-.report-history ol>li{padding:16px;border-top:1px solid #e4e8e4}
+.report-history ol{margin:0;padding:0;list-style:none;background:white;border:1px solid #dedede;border-radius:10px}
+.report-history ol>li{padding:16px;border-top:1px solid #e8e8e8}
 .report-history ol>li:first-child{border:0}
 .report-history dl{display:grid;gap:12px;grid-template-columns:1.8fr repeat(5,1fr);margin:0;font-variant-numeric:tabular-nums}
-.report-history dt{font-size:13px;color:#51636b}
+.report-history dt{font-size:13px;color:#606060}
 .report-history dd{margin:0;overflow-wrap:anywhere}
-.report-history meter{display:block;width:100%;accent-color:#087766}
-.report-history meter::-webkit-meter-optimum-value{background:#087766}
+.report-history meter{display:block;width:100%;accent-color:#444}
+.report-history meter::-webkit-meter-optimum-value{background:#444}
 .report-history ul{padding-left:1.25rem;margin:.6rem 0 0;overflow-wrap:anywhere}
 .report-history strong{color:#9a3422;display:inline}
 @media(max-width:900px){.report-history dl{grid-template-columns:repeat(2,1fr)}}

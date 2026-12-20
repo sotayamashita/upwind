@@ -1,8 +1,6 @@
 import { escapeHtml as h, escapeMarkdown as md } from './escape.ts';
-import { historyHtml, historyMarkdown } from './history.ts';
+import { historyHtml, historyMarkdown, SHORT_COMMIT as SHORT_SHA } from './history.ts';
 import type { Row, Snapshot } from './model.ts';
-
-const SHORT_SHA = 10;
 
 function heading(report: Snapshot): string {
   const revision = report.commit?.slice(0, SHORT_SHA) ?? 'Unrecorded revision';
@@ -38,7 +36,8 @@ export function markdown(report: Snapshot): string {
       `| ${[item.area, item.name, item.check, item.before ?? '—', item.value, item.state, item.detail].map((cell) => md(cell)).join(' | ')} |`,
     );
   }
-  if (report.history !== undefined) lines.push('', historyMarkdown(report.history));
+  const trends = historyMarkdown(report.history ?? []);
+  if (trends !== '') lines.push('', trends);
   return lines.join('\n');
 }
 

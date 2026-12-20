@@ -24,8 +24,8 @@ export const snapshotSchema = z.object({
   commit: z.string().nullable(),
   deploymentId: z.string().optional(),
   baseCommit: z.string().nullable().optional(),
-  rows: z.array(rowSchema).min(1),
   history: z.array(trendSchema).optional(),
+  rows: z.array(rowSchema).min(1),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 

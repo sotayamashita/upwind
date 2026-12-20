@@ -3,8 +3,9 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import { collect } from '../src/report/evidence.ts';
 import { historyHtml, historyMarkdown, historyOf } from '../src/report/history.ts';
-import type { Row, Snapshot } from '../src/report/model.ts';
+import { compare, type Row, type Snapshot } from '../src/report/model.ts';
 import { trendSchema } from '../src/report/trend.ts';
 import { projectDir } from './deploy/bundle.ts';
 
@@ -73,6 +74,56 @@ describe('history of saved reports', () => {
     await expect(historyOf([], empty)).resolves.toStrictEqual([]);
     expect(historyHtml([])).toBe('');
     expect(historyMarkdown([])).toBe('');
+  });
+
+  it('flags an inspection that stops responding without pairing unrelated requests', async () => {
+    const { rows } = collect([
+      { command: 'inspect', path: page.name, ok: false, answers: [{ error: 'timeout' }] },
+    ]);
+    const series = await historyOf(
+      [save(release(1, page)), save(release(2, ...rows))],
+      release(3, ...rows),
+    );
+
+    expect(series[1]?.changes).toContainEqual(
+      expect.objectContaining({ name: page.name, change: 'New failure', review: true }),
+    );
+    expect(series[2]?.changes).toStrictEqual([]);
+  });
+
+  it('keeps HTTP error headers and flags a failure after an unknown baseline', async () => {
+    const baseline = release(1, { ...page, state: 'unknown', value: 'unknown' });
+    const before = compare(release(2, page), baseline);
+    const { rows } = collect([
+      {
+        command: 'inspect',
+        ok: false,
+        path: page.name,
+        answers: [
+          {
+            request: page.check,
+            status: 500,
+            edge: { decision: 'passthrough' },
+            nextCache: 'MISS',
+          },
+          { error: 'No answer' },
+        ],
+      },
+    ]);
+    const series = await historyOf([save(before)], release(3, ...rows));
+
+    expect(series[1]).toMatchObject({
+      deliveries: 1,
+      passthrough: 1,
+      cacheAnswers: 1,
+      hits: 0,
+      failures: 3,
+      changes: [
+        { change: 'static-page → passthrough', review: true },
+        { change: 'HIT → MISS', review: true },
+        { change: 'New failure', review: true },
+      ],
+    });
   });
 
   it('rejects ambiguous time order, future snapshots and duplicate rows', async () => {
