@@ -215,6 +215,12 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         description: 'Compare against a saved report JSON snapshot',
       },
       {
+        long: 'history',
+        value: 'file',
+        repeatable: true,
+        description: 'Include an earlier report snapshot in chronological trends',
+      },
+      {
         long: 'commit',
         value: 'sha',
         description: 'Identify the measured revision',

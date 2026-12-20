@@ -4,6 +4,7 @@ import path from 'node:path';
 
 import type { CommandArgs } from '../command-args.ts';
 import { collect } from './evidence.ts';
+import { historyOf } from './history.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
 
@@ -104,6 +105,8 @@ export async function runReport(args: CommandArgs): Promise<number> {
   const baseline = file === undefined ? undefined : await readSnapshot(file);
   const measured = await current(args);
   const report = baseline === undefined ? measured : compare(measured, baseline);
+  const history = await historyOf(args.values('history'), report);
+  if (history.length > 0) report.history = history;
   const formatters: Readonly<Record<string, (value: Snapshot) => string>> = {
     html,
     markdown,

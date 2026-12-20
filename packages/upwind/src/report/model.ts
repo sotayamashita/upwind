@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import * as z from '@stayingupwind/core/schema';
 
 import { compareDelivery } from '../inspect/compare.ts';
+import { trendSchema } from './trend.ts';
 
 const rowSchema = z.object({
   area: z.string(),
@@ -24,6 +25,7 @@ export const snapshotSchema = z.object({
   deploymentId: z.string().optional(),
   baseCommit: z.string().nullable().optional(),
   rows: z.array(rowSchema).min(1),
+  history: z.array(trendSchema).optional(),
 });
 export type Snapshot = z.infer<typeof snapshotSchema>;
 
