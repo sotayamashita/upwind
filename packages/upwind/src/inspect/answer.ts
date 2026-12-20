@@ -47,7 +47,7 @@ export interface InspectedAnswer {
 }
 
 /** What each decision the edge names is, in words. */
-const DECISIONS: Readonly<Record<string, string>> = {
+export const DECISIONS: Readonly<Record<string, string>> = {
   shell: "composed the page from the build's stored shell",
   'static-page': 'served a page the build stored whole',
   static: 'served a file of the build from storage',

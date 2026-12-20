@@ -429,6 +429,18 @@ decision, reason and cache source, and the time it took. Next.js's cache and the
 apart, and what no header says is `unknown`. Only a path of the build is asked: no URL, no redirect
 followed, nothing of yours sent with it.
 
+To compare delivery across builds, save an inspection before the change and keep the JSON
+outside the build directory. Run the second command after rebuilding, locally or in CI.
+
+```bash
+upwind inspect /pricing --json > base.json
+upwind inspect /pricing --compare base.json
+```
+
+Add `--json` to the second command for `comparison`, one result per request. Only a change in
+the edge decision counts as `changed`. Timing, deployment IDs and cache sources can vary between
+requests. A missing or unrecognized decision gives `unknown`. A difference alone exits successfully.
+
 ## `upwind deploy`
 
 ```bash
