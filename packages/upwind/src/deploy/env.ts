@@ -89,9 +89,12 @@ export interface SecretInput {
 }
 
 /** Every variable the files hold, a later file's value of a name winning. */
-async function fromFiles(files: readonly string[]): Promise<Map<string, string>> {
+async function fromFiles(
+  files: readonly string[],
+  sources?: Map<string, string>,
+): Promise<Map<string, string>> {
   const secrets = new Map<string, string>();
-  for (const file of files) {
+  for (const [index, file] of files.entries()) {
     const text = await readFile(file, 'utf8');
     if (PROTO_LINE.test(text)) {
       throw new Error(`${file} declares \`__proto__\`, which no Worker binding can be called`);
@@ -100,6 +103,7 @@ async function fromFiles(files: readonly string[]): Promise<Map<string, string>>
     for (const [name, value] of parsed) {
       if (value !== undefined) {
         secrets.set(name, value);
+        sources?.set(name, `File ${String(index + 1)}`);
       }
     }
   }
@@ -145,6 +149,22 @@ function refusalOf(name: string, value: string, reserved: ReadonlySet<string>): 
     return `${name} is over the ${MAX_VARIABLE_BYTES} bytes a Worker's variable may hold`;
   }
   return undefined;
+}
+
+export async function secretSources(input: SecretInput): Promise<Map<string, string>> {
+  const sources = new Map<string, string>();
+  const values = await fromFiles(input.files, sources);
+  for (const name of input.names) {
+    const value = input.env[name];
+    if (value !== undefined) {
+      sources.set(name, 'Process');
+      values.set(name, value);
+    } else if (!values.has(name)) sources.set(name, 'Missing');
+  }
+  for (const [name, value] of values) {
+    if (refusalOf(name, value, input.reserved) !== undefined) sources.set(name, 'Invalid');
+  }
+  return sources;
 }
 
 /** Every secret by name, in the order the names were first seen. */

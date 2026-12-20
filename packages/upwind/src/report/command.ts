@@ -6,6 +6,7 @@ import type { CommandArgs } from '../command-args.ts';
 import { BUNDLE_PATH } from '../deploy/preflight.ts';
 import { refusalOfPath } from '../inspect/answer.ts';
 import { isRecord } from '../migrate/files.ts';
+import { environmentRows } from './environment.ts';
 import { collect } from './evidence.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
@@ -46,22 +47,27 @@ function built(projectDir: string): boolean {
 }
 
 /** An inspection that stops before it asks names no path, so two of them would be one entry. */
-function inspected(route: string, projectDir: string): unknown {
-  const result = measure(['inspect', route, projectDir]);
+function inspected(route: string, projectDir: string, options: readonly string[]): unknown {
+  const result = measure(['inspect', route, projectDir, ...options]);
   return isRecord(result) ? { path: route, ...result } : result;
 }
 
-function localInputs(projectDir: string, paths: readonly string[]): unknown[] {
+function localInputs(
+  projectDir: string,
+  paths: readonly string[],
+  envFiles: readonly string[],
+): unknown[] {
   if (
     paths.some(
       (route) => refusalOfPath(route) !== undefined || route.includes('?') || route.includes('#'),
     )
   )
     throw new Error('Supply a local path without a query or fragment');
+  const options = envFiles.map((file) => `--env-file=${file}`);
   const routes = built(projectDir) && paths.length === 0 ? ['/'] : paths;
   return [
     measure(['migrate', '--dry-run', projectDir]),
-    ...routes.map((route) => inspected(route, projectDir)),
+    ...routes.map((route) => inspected(route, projectDir, options)),
   ];
 }
 
@@ -71,11 +77,23 @@ function saved(value: unknown): boolean {
   );
 }
 
+function environmentOptions(args: CommandArgs) {
+  const environment = args.value('environment');
+  if (environment?.trim() === '') throw new Error('Expected a Wrangler environment name');
+  if (environment !== undefined && args.values('input').length > 0)
+    throw new Error('Use --environment without --input');
+  const envFiles = args.values('env-file');
+  if (environment === undefined && envFiles.length > 0)
+    throw new Error('--env-file requires --environment');
+  return { environment, envFiles: envFiles.map((file) => path.resolve(file)) };
+}
+
 async function current(args: CommandArgs): Promise<Snapshot> {
   const [directory = '.', ...rest] = args.positionals;
   if (rest.length > 0) throw new Error('Expected at most one project directory');
   const files = args.values('input');
   const paths = args.values('path');
+  const { environment, envFiles } = environmentOptions(args);
   const local = files.length === 0;
   const commit = args.value('commit');
   if (commit !== undefined && !/^[a-f0-9]{7,64}$/u.test(commit))
@@ -88,10 +106,14 @@ async function current(args: CommandArgs): Promise<Snapshot> {
     if (commit !== undefined) throw new Error('Cannot replace a saved commit');
     return snapshotOf(inputs[0]);
   }
+  // First, so that an unknown environment is refused before the local measurements run.
+  const environmentItems =
+    environment === undefined ? [] : await environmentRows(projectDir, environment, envFiles);
   if (local) {
-    inputs.push(...localInputs(projectDir, paths));
+    inputs.push(...localInputs(projectDir, paths, envFiles));
   }
   const { rows, deploymentId } = collect(inputs);
+  rows.push(...environmentItems);
   if (local && paths.length === 0 && !built(projectDir)) {
     rows.push({
       area: 'Delivery',

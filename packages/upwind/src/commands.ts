@@ -210,6 +210,12 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         description: 'Read inspect/migrate/preview/report JSON',
       },
       {
+        long: 'environment',
+        value: 'name',
+        description: 'Compare a Wrangler environment (default for top-level)',
+      },
+      { ...ENV_FILE, description: 'Read secrets for --environment and inspect' },
+      {
         long: 'compare',
         value: 'file',
         description: 'Compare against a saved report JSON snapshot',
