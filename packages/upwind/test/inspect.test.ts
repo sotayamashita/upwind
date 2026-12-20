@@ -213,9 +213,13 @@ describe('an inspection', () => {
 
   it('sends the navigation metadata all the way to the server', async () => {
     const { dir, start } = await served();
-    const modes: (string | undefined)[] = [];
+    const probes: (string | undefined)[][] = [];
     const server = createServer((request, response) => {
-      modes.push(request.headers['sec-fetch-mode']);
+      probes.push([
+        request.headers['sec-fetch-mode'],
+        request.headers['sec-fetch-dest'],
+        request.headers['accept-encoding'],
+      ]);
       response.end();
     });
     server.listen(0, '127.0.0.1');
@@ -233,7 +237,10 @@ describe('an inspection', () => {
       );
 
       expect(code).toBe(0);
-      expect(modes).toStrictEqual([undefined, 'navigate']);
+      expect(probes).toStrictEqual([
+        [undefined, undefined, 'gzip, deflate'],
+        ['navigate', 'document', 'gzip, deflate'],
+      ]);
     } finally {
       server.close();
     }
