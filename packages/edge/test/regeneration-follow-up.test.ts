@@ -302,6 +302,22 @@ function regenerationsAsked(): (string | undefined)[] {
   return startResume.mock.calls.map(([input]) => input.headers?.[REGENERATE_HEADER]);
 }
 
+/**
+ * Yield until a read holds the entry's slot. A slot found free is given back at once, so the read
+ * can still take it; and a read checks its deadline a turn after it claims, so that check is still
+ * to come when this returns.
+ */
+async function untilReadHolds(edge: EdgeContext, key: string): Promise<void> {
+  for (let turn = 0; turn < 8; turn += 1) {
+    const free = claimBackgroundRecord(edge.runtime, key);
+    if (free === undefined) return;
+    free();
+    await Promise.resolve();
+  }
+
+  expect.unreachable('the follow-up never claimed its read slot');
+}
+
 describe('a regeneration the edge asked for, followed', () => {
   beforeEach(() => {
     vi.useFakeTimers({ now: T0, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
@@ -950,12 +966,8 @@ describe('a regeneration the edge asked for, followed', () => {
     await test.visit();
 
     vi.advanceTimersByTime(800);
-    await Promise.resolve();
+    await untilReadHolds(test.edge, RECORD_KEY);
 
-    expect(
-      claimBackgroundRecord(test.edge.runtime, RECORD_KEY),
-      'the follow-up claims its read slot one microtask after its timer fires; if claiming now takes more, await that many before this check',
-    ).toBeUndefined();
     expect(test.currentRecord).not.toHaveBeenCalled();
 
     vi.setSystemTime(T0 + 4001);
