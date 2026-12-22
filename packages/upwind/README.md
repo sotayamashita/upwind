@@ -547,7 +547,7 @@ For a project named `shop`, the account holds:
 
 A deploy uploads the new deployment's Functions and a version of the edge that takes no traffic,
 then asks that version, by name, which deployment it serves, and asks it for each of
-`deploy.checks` (`/` by default). Only when it answers as itself, and no check answers with a 5xx,
+`deploy.checks` (`/` by default). Only when it answers as itself and all checks pass
 is it given all the edge's traffic. Otherwise the version that was live stays live, and the run
 says what failed. A deploy stopped part way can be run again: what it wrote is found again, under
 its digest or the deployment's id. A deployment is what it was built as: deploying the live one

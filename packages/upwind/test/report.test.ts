@@ -176,6 +176,29 @@ describe('upwind report', () => {
     });
   });
 
+  it('explains body and redirect failures without copying arbitrary errors', () => {
+    const file = save({
+      command: 'preview',
+      ok: false,
+      deployChecks: [
+        { path: '/pay', status: 200, ok: false, reason: '/pay did not include the required text' },
+        {
+          path: '/old',
+          status: 308,
+          ok: false,
+          reason: '/old did not redirect to the required path',
+        },
+        { path: '/other', ok: false, reason: '/other was not answered: private-token' },
+      ],
+    });
+    const result = run('--input', file, '--format', 'json');
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('did not include the required text');
+    expect(result.stdout).toContain('did not redirect to the required path');
+    expect(result.stdout).not.toContain('private-token');
+  });
+
   it('keeps failing preview checks visible with a nonzero exit', () => {
     const result = run(
       '--input',

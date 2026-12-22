@@ -212,22 +212,23 @@ const bindingsSchema = z
     `expected at most ${String(MAX_BINDINGS)} bindings`,
   );
 
-/**
- * A path a check requests: from `/`, printable ASCII, and never `//`, which a URL reads as a host
- * — the same rule a cron job's path is held to, for the same reason.
- */
+/** HTTP URLs treat both `//` and `/\` at the start of a path as introducing a host. */
 const checkPathSchema = z
   .string()
   .max(MAX_CHECK_PATH_LENGTH)
   .regex(/^\/[\u{21}-\u{7E}]*$/u, 'expected a path beginning with "/"')
-  .refine((checked) => !checked.startsWith('//'), 'expected a path, not a protocol-relative URL');
+  .refine(
+    (checked) => !checked.startsWith('//') && !checked.startsWith('/\\'),
+    'expected a path, not a protocol-relative URL',
+  );
 
 /**
  * A check: a path, judged as it always was — it fails where nothing answers it, where no deployment
  * does, or where it is answered with a server error — or a path and the statuses it expects, which
  * fails as well where it is answered with any other. `expect` names statuses below 500 alone: a
  * server error is a failure whatever a check says, and an answer with no deployment behind it fails
- * whatever its status. `contentType` names the one media type the answer must be of as well.
+ * whatever its status. `contentType` names the one media type the answer must be of as well,
+ * `bodyIncludes` text its body must include, and `redirectTo` the path it must redirect to.
  */
 const expectedStatusesSchema = z
   .array(z.number().int().min(MIN_EXPECTED_STATUS).max(MAX_EXPECTED_STATUS))
@@ -241,6 +242,7 @@ const expectingCheckSchema = z
     bodyIncludes: z
       .string()
       .max(MAX_MARKER_LENGTH)
+      .refine((text) => text.isWellFormed(), 'expected a well-formed Unicode body marker')
       .refine((text) => text.trim().length > 0, 'expected a non-empty body marker')
       .optional(),
     redirectTo: checkPathSchema

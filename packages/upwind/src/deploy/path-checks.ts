@@ -1,4 +1,5 @@
 import { EDGE_DEBUG_HEADER } from '@stayingupwind/core/request';
+import { releaseStream } from '@stayingupwind/core/util';
 
 /**
  * The paths a deployment is asked before it is made the live one (`deploy.checks`), and how each
@@ -11,15 +12,17 @@ import { EDGE_DEBUG_HEADER } from '@stayingupwind/core/request';
  * visitor is meant to get, a 200 a page is meant to answer with rather than a 404. The first three
  * hold whatever a check expects: `expect` names statuses below 500 alone (the adapter's schema), and
  * an answer with no deployment behind it fails even where its status is one expected. A check that
- * names a `contentType` fails as well where the answer is not of that one media type.
+ * names a `contentType` fails as well where the answer is not of that one media type, one that names
+ * `bodyIncludes` where the start of the body lacks that text, and one that names `redirectTo` where
+ * the answer does not redirect to that path of the same site.
  *
  * Each is asked once, without following a redirect, with nothing of the person running it — no
  * cookie, no credential — and only of the site the deployment is reached at.
  */
 
 /**
- * A check as the project's configuration writes it: a path, or a path with the statuses and the
- * media type it expects.
+ * A check as the project's configuration writes it: a path, or a path with the statuses, media type,
+ * body text and redirect path it expects.
  */
 export type DeployCheck =
   | string
@@ -142,11 +145,7 @@ async function checkBody(
   } catch {
     return `${path} could not read the response body`;
   } finally {
-    try {
-      await reader.cancel();
-    } catch {
-      // A stream that failed while reading can reject cancellation with the same error.
-    }
+    releaseStream(reader);
   }
 }
 
@@ -159,7 +158,8 @@ function redirectMatches(request: URL, response: Response, path: string): boolea
     target.origin === request.origin &&
     !target.username &&
     !target.password &&
-    target.pathname === path
+    // Both sides as the URL parser writes a path: `/a/../b` is `/b`, and `{` is `%7B`.
+    target.pathname === new URL(path, request).pathname
   );
 }
 
@@ -215,7 +215,7 @@ export async function askPath(
     if (reason === undefined && typeof check !== 'string' && check.bodyIncludes !== undefined) {
       reason = await checkBody(response, check.bodyIncludes, check.path);
     } else {
-      await response.body?.cancel();
+      releaseStream(response.body);
     }
     if (stop?.aborted === true) return undefined;
     return result(check, response.status, reason, response.headers);
@@ -246,14 +246,13 @@ export async function askPaths(
   return results;
 }
 
-/** One line for a result: `/checkout 404, expected 200 — failed`. */
+/** One line for a result: why it failed, or `/checkout 200, expected 200 — passed`. */
 export function describeResult(checked: CheckResult): string {
-  if (checked.expectedContentType !== undefined) {
-    if (checked.reason !== undefined) {
-      return checked.reason;
-    }
-    return `${checked.path} ${String(checked.status)} ${checked.expectedContentType} — passed`;
+  if (checked.reason !== undefined) {
+    return checked.reason;
   }
-  const answered = checked.status === undefined ? 'no answer' : String(checked.status);
-  return `${checked.path} ${answered}, expected ${expectation(checked)} — ${checked.ok ? 'passed' : 'failed'}`;
+  const answered = `${checked.path} ${String(checked.status)}`;
+  return checked.expectedContentType === undefined
+    ? `${answered}, expected ${expectation(checked)} — passed`
+    : `${answered} ${checked.expectedContentType} — passed`;
 }

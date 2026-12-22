@@ -49,6 +49,7 @@ const deployCheck = z.object({
   status: z.number().optional(),
   ok: z.boolean(),
   expectedContentType: z.string().optional(),
+  reason: z.string().optional(),
   contentType: z.string().nullable().optional(),
 });
 const preview = z.object({
@@ -141,6 +142,14 @@ function migrate(input: z.infer<typeof migration>): Row[] {
   return rows;
 }
 
+// Fetch errors can contain private URLs. Share only fixed messages from the path checks.
+const CHECK_FAILURES = [
+  'did not include the required text',
+  'did not include the required text in the first 64 KiB',
+  'could not read the response body',
+  'did not redirect to the required path',
+];
+
 function checks(input: z.infer<typeof preview>): Row[] {
   const rows: Row[] = [];
   const { build } = input;
@@ -158,6 +167,9 @@ function checks(input: z.infer<typeof preview>): Row[] {
   const seen = new Map<string, number>();
   for (const item of input.deployChecks) {
     const type = item.expectedContentType;
+    const failure = item.ok
+      ? undefined
+      : CHECK_FAILURES.find((message) => item.reason === `${item.path} ${message}`);
     const expect = item.expect?.toSorted((a, b) => a - b);
     const check =
       expect === undefined ? 'Deploy check' : `Deploy check (expected ${expectation({ expect })})`;
@@ -170,9 +182,10 @@ function checks(input: z.infer<typeof preview>): Row[] {
       check: attempt === 1 ? check : `${check} #${attempt}`,
       value: `HTTP ${item.status ?? 'unknown'}`,
       detail:
-        type === undefined
+        failure ??
+        (type === undefined
           ? 'Status check'
-          : `Expected ${type} · Received ${item.contentType ?? 'unknown'}`,
+          : `Expected ${type} · Received ${item.contentType ?? 'unknown'}`),
       state: item.ok ? 'ok' : 'failed',
     });
   }

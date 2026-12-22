@@ -1,6 +1,7 @@
 import { EDGE_DEBUG_HEADER } from '@stayingupwind/core/request';
 import { describe, expect, it } from 'vitest';
 
+import { describeResult } from '../../src/deploy/path-checks.ts';
 import { checkedPaths, failedChecks } from '../../src/preview/checks.ts';
 
 const SITE = new URL('http://localhost:3000/');
@@ -61,6 +62,19 @@ describe('the paths a deploy asks, asked of a preview', () => {
     expect(JSON.stringify(result)).not.toMatch(/private-body|Order/u);
   });
 
+  it('says why a body check failed where the status is the one expected', async () => {
+    const fetchImpl = site(new Map([['/checkout', () => new Response('Sign in')]]));
+    const results = await checkedPaths(
+      SITE,
+      [{ path: '/checkout', expect: [200], bodyIncludes: 'Your basket' }],
+      { fetchImpl },
+    );
+
+    expect(results.map((result) => describeResult(result))).toStrictEqual([
+      '/checkout did not include the required text',
+    ]);
+  });
+
   it('matches UTF-8 across chunks and cancels after a match', async () => {
     let cancelled = false;
     const bytes = new TextEncoder().encode('お会計');
@@ -105,6 +119,37 @@ describe('the paths a deploy asks, asked of a preview', () => {
 
     expect(result?.ok).toBe(ok);
     expect(JSON.stringify(result)).not.toContain('private');
+  });
+
+  it('keeps the redirect mismatch when cancelling the unused body fails', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      cancel() {
+        throw new Error('private detail');
+      },
+    });
+    const fetchImpl = site(
+      new Map([
+        ['/old', () => new Response(body, { status: 302, headers: { location: '/wrong' } })],
+      ]),
+    );
+
+    await expect(
+      failedChecks(SITE, [{ path: '/old', expect: [302], redirectTo: '/login' }], { fetchImpl }),
+    ).resolves.toStrictEqual(['/old did not redirect to the required path']);
+  });
+
+  it('matches a redirect path the URL parser writes otherwise', async () => {
+    const fetchImpl = site(
+      new Map([
+        ['/old', () => new Response(null, { status: 308, headers: { location: '/docs/{id}' } })],
+      ]),
+    );
+
+    await expect(
+      failedChecks(SITE, [{ path: '/old', expect: [308], redirectTo: '/docs/{id}' }], {
+        fetchImpl,
+      }),
+    ).resolves.toStrictEqual([]);
   });
 
   it('pass where each is answered short of a server error', async () => {
