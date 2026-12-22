@@ -456,6 +456,105 @@ describe('required static delivery', () => {
     },
   );
 
+  it('accepts an unknown baseline but not an unconfirmed static observation', () => {
+    const base = save(snapshot('unknown'));
+    const compared = snapshotOf(snapshot('static', '--compare', base));
+    const selector = 'anonymous:/pricing';
+
+    expect(compared.rows).toMatchObject([{ state: 'unknown', before: 'unknown' }]);
+    expect(run('--input', save(compared), '--require-static', selector).status).toBe(0);
+
+    const rows = compared.rows.map((row) => ({ ...row, before: undefined }));
+    const result = run(
+      '--input',
+      save({ ...compared, rows }),
+      '--require-static',
+      selector,
+      '--format',
+      'json',
+    );
+
+    expect(result.status).toBe(1);
+    expect(snapshotOf(JSON.parse(result.stdout)).rows).toContainEqual(
+      expect.objectContaining({ area: 'Static delivery', state: 'failed' }),
+    );
+  });
+
+  it('updates the latest failure count when rechecking a saved history', () => {
+    const baseline = run('--input', inspect('static-page'), '--format', 'json');
+    const before = save({
+      ...snapshotOf(JSON.parse(baseline.stdout)),
+      createdAt: '2025-01-01T00:00:00.000Z',
+    });
+    const saved = run('--input', inspect('passthrough'), '--history', before, '--format', 'json');
+    const result = run(
+      '--input',
+      save(JSON.parse(saved.stdout)),
+      '--require-static',
+      route,
+      '--format',
+      'json',
+    );
+
+    expect(result.status).toBe(1);
+    expect(
+      snapshotOf(JSON.parse(result.stdout)).history?.map((point) => point.failures),
+    ).toStrictEqual([0, 1]);
+  });
+
+  it('drops obsolete failure notices and keeps delivery changes on recheck', () => {
+    const selector = 'anonymous:/pricing';
+    const before = save({
+      ...snapshotOf(snapshot('static', '--require-static', selector)),
+      createdAt: '2025-01-01T00:00:00.000Z',
+    });
+    const saved = run(
+      '--input',
+      inspect('static-page'),
+      '--require-static',
+      selector,
+      '--history',
+      before,
+      '--format',
+      'json',
+    );
+    const report = snapshotOf(JSON.parse(saved.stdout));
+
+    expect(report.history?.at(-1)?.changes).toContainEqual(
+      expect.objectContaining({ change: 'New failure' }),
+    );
+
+    const result = run('--input', save(report), '--require-static', route, '--format', 'json');
+
+    expect(result.status).toBe(0);
+    expect(snapshotOf(JSON.parse(result.stdout)).history?.at(-1)).toMatchObject({
+      failures: 0,
+      changes: [{ check: anonymous, change: 'static → passthrough' }],
+    });
+  });
+
+  it.each([
+    ['shell;cont=none;mw=miss;route=/', 0],
+    ['shell;cont=none;mw=hit;route=/', 0],
+    ['shell;cont=resume;mw=miss;route=/', 1],
+    ['shell;route=/docs;cont=none', 1],
+    ['shell;cont=resume;cont=none;route=/', 1],
+  ] as const)('requires evidence of a complete stored document in %s', (raw, status) => {
+    const file = save({
+      command: 'inspect',
+      ok: true,
+      path: route,
+      answers: [{ request: browser, status: 200, edge: { decision: 'shell', raw } }],
+    });
+    const measured = run('--input', file, '--format', 'json');
+
+    expect(measured.stdout).not.toContain('route=');
+
+    const result = run('--input', save(JSON.parse(measured.stdout)), '--require-static', route);
+
+    expect(result.status).toBe(status);
+  });
+
   it('fails closed on missing evidence and accepts a static file', () => {
     const file = inspect('static');
     const missing = run('--input', file, '--require-static', '/missing', '--format', 'markdown');

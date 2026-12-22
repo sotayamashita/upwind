@@ -11,6 +11,7 @@ const rowSchema = z.object({
   name: z.string(),
   check: z.string(),
   value: z.string(),
+  completeShell: z.literal(true).optional(),
   detail: z.string(),
   state: z.enum(['ok', 'review', 'failed', 'unknown', 'changed']),
   nextCache: z.string().optional(),

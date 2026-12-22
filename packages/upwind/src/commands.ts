@@ -224,7 +224,7 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         value: 'name',
         description: 'Check Wrangler settings (default for top-level)',
       },
-      { ...ENV_FILE, description: 'Read secrets for reports and inspect' },
+      { ...ENV_FILE, description: 'Read secrets for --environment' },
       {
         long: 'compare',
         value: 'file',

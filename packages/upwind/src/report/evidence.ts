@@ -69,6 +69,14 @@ function delivery(name: string, observation: z.infer<typeof answer>): Row {
     Object.hasOwn(DECISIONS, edge.decision) &&
     (edge.raw === undefined || !hasMultipleEdgeAccounts(edge.raw));
   const value = known ? edge.decision : 'unknown';
+  // Route names can contain semicolons. Only the edge's own fields precede the route.
+  const fields = edge.raw?.split(';route=', 1)[0]?.split(';');
+  const continuations = fields?.filter((field) => field.startsWith('cont='));
+  const completeShell =
+    value === 'shell' &&
+    fields?.[0] === 'shell' &&
+    continuations?.length === 1 &&
+    continuations[0] === 'cont=none';
   const failed = value === 'error' || status >= HTTP_ERROR;
   const state = known ? 'ok' : 'unknown';
   const detail = [
@@ -85,6 +93,7 @@ function delivery(name: string, observation: z.infer<typeof answer>): Row {
     name,
     check,
     value,
+    ...(completeShell && { completeShell: true as const }),
     nextCache,
     detail,
     state: failed ? 'failed' : state,

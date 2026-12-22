@@ -29,7 +29,9 @@ an anonymous GET too. Repeat the option for each path you want to protect.
 `upwind report --input after.json --require-static /pricing` checks the saved observation
 without running your app. Missing or unknown evidence, a partial shell or a request
 passed to a Function fails the requirement (exit 1). The report keeps the original
-delivery observations alongside the verdict. A Next.js cache hit alone cannot satisfy it.
+delivery observations alongside the verdict. An App Router shell passes only when the
+edge confirms it returned the complete document without a resume (`cont=none`).
+Middleware can still run. A Next.js cache hit alone cannot satisfy the requirement.
 Without an explicit requirement a delivery change alone still exits 0.
 
 ## Reuse measurements
