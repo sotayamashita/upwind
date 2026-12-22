@@ -95,9 +95,9 @@ describe("a project's deploy settings", () => {
     const deploy = {
       checks: [
         '/',
-        { path: '/checkout', expect: [200] },
+        { path: '/checkout', expect: [200], bodyIncludes: 'Your basket' },
         { path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' },
-        { path: '/account', expect: [302, 307] },
+        { path: '/account', expect: [302, 307], redirectTo: '/login' },
         { path: '/api/private', expect: [401] },
       ],
     };
@@ -122,6 +122,13 @@ describe("a project's deploy settings", () => {
       { path: '/', expect: [200.5] },
       { path: '//evil.example', expect: [200] },
       { path: '/', expect: [200], follow: true },
+      { path: '/', expect: [200], bodyIncludes: '' },
+      { path: '/', expect: [200], bodyIncludes: ' '.repeat(3) },
+      { path: '/', expect: [302], redirectTo: '//other.test/login' },
+      { path: '/', expect: [302], redirectTo: '/login?secret=token' },
+      { path: '/', expect: [302], redirectTo: '/login#fragment' },
+      { path: '/', expect: [302], redirectTo: '/\\other.test' },
+      { path: '/', expect: [200], redirectTo: '/login' },
       { expect: [200] },
     ]) {
       await expect(

@@ -501,7 +501,15 @@ account, and says what a deploy would make there, changing nothing.
 - To catch a login page returned in place of a feed, use
   `{ path: '/feed.rss', expect: [200], contentType: 'application/rss+xml' }` in `deploy.checks`.
   Preview, deploy and rollback check the media type without regard to case or parameters such as
-  `charset`. Missing or ambiguous types fail. Omit `contentType` to check the status alone.
+  `charset`. Missing or ambiguous types fail.
+- To detect an unexpected sign-in page even when the status and type match, use
+  `{ path: '/checkout', expect: [200], bodyIncludes: 'Your basket' }`. The literal text
+  must appear in the first 64 KiB of the UTF-8 response. Choose a stable marker in the
+  response, before client-side rendering. Use up to 1024 characters.
+- To verify a redirect, use `{ path: '/account', expect: [302, 307], redirectTo: '/login' }`.
+  The target must resolve to that exact path on the same origin. The check never follows
+  redirects and ignores query strings and fragments. Use only 301, 302, 303, 307 or 308.
+  Preview, deploy and rollback report mismatches without printing the body or target.
 - **After a new deployment goes live, a terminal may be asked once** whether to star
   `arkorlab/upwind` with the `gh` you are signed in to (`[y/N]`); only `y` and Enter runs `gh api -X
   PUT /user/starred/arkorlab/upwind --hostname github.com`, nothing reaches GitHub before it, and the

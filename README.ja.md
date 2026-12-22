@@ -42,7 +42,7 @@ Next.js を Vercel にデプロイすると、何もしなくても動きます�
 
 ページのコードが Upwind から何かを import する必要はありません（ストレージ用の SDK を使う場合を除きます）。やめるときも差分 1 つで元に戻せます。
 
-**デプロイの前に、ビルドを確認しましょう。** `upwind build` のあとに `upwind preview --check` を実行します。ビルドをデプロイ先と同じようにローカルで配信し、プリレンダー済みのすべてのルート、ビルドのすべてのファイル、すべてのアプリの Function、そして `deploy.checks` に書いたパスにリクエストを送ります。デプロイ先と同じように応答しなかったものが 1 つでもあれば、終了コード 1 で終了します。確認するのはルートとファイルが応答するかどうかです。ページの内容、isolate をまたぐキャッシュの無効化、バインディング内のデータは確認しません。→ [ビルドのプレビュー](https://www.stayingupwind.com/ja/docs/deploy/preview)
+**デプロイの前に、ビルドを確認しましょう。** `upwind build` のあとに `upwind preview --check` を実行します。ビルドをデプロイ先と同じようにローカルで配信し、プリレンダー済みのすべてのルート、ビルドのすべてのファイル、すべてのアプリの Function、そして `deploy.checks` に書いたパスにリクエストを送ります。デプロイ先と同じように応答しなかったものが 1 つでもあれば、終了コード 1 で終了します。重要なページには[本文や転送先の検査](packages/upwind/README.md)を追加できます。isolate をまたぐキャッシュの無効化やバインディング内のデータは確認しません。→ [ビルドのプレビュー](https://www.stayingupwind.com/ja/docs/deploy/preview)
 
 自分で運用したくない場合は、[Arkor のマネージドホスティングを、自分の arkor.app の URL で試せます →](https://www.arkor.dev/ja/hosting)
 

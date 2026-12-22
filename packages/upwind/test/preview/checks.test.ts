@@ -44,6 +44,69 @@ describe('the paths a deploy asks, asked of a preview', () => {
     ]);
   });
 
+  it.each([
+    ['<main>Order</main>', true],
+    ['private-body', false],
+    [`${'x'.repeat(65_531)}Order`, true],
+    [`${'x'.repeat(65_532)}Order`, false],
+  ] as const)('checks only the first 64 KiB of a body (case %#)', async (body, ok) => {
+    const fetchImpl = site(new Map([['/', () => new Response(body)]]));
+    const [result] = await checkedPaths(
+      SITE,
+      [{ path: '/', expect: [200], bodyIncludes: 'Order' }],
+      { fetchImpl },
+    );
+
+    expect(result?.ok).toBe(ok);
+    expect(JSON.stringify(result)).not.toMatch(/private-body|Order/u);
+  });
+
+  it('matches UTF-8 across chunks and cancels after a match', async () => {
+    let cancelled = false;
+    const bytes = new TextEncoder().encode('お会計');
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, 2));
+        controller.enqueue(bytes.slice(2));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const fetchImpl = site(new Map([['/', () => new Response(body)]]));
+
+    await expect(
+      failedChecks(SITE, [{ path: '/', expect: [200], bodyIncludes: 'お会計' }], { fetchImpl }),
+    ).resolves.toStrictEqual([]);
+    expect(cancelled).toBe(true);
+  });
+
+  it.each([
+    ['/orders?token=private#x', true],
+    ['../orders', true],
+    ['http://localhost:3000/orders', true],
+    ['https://other.test/orders', false],
+    ['/wrong?token=private', false],
+    [null, false],
+  ] as const)('checks the resolved redirect without following it (%s)', async (location, ok) => {
+    const fetchImpl = site(
+      new Map([
+        [
+          '/shop/start',
+          () => new Response(null, { status: 302, headers: location === null ? {} : { location } }),
+        ],
+      ]),
+    );
+    const [result] = await checkedPaths(
+      SITE,
+      [{ path: '/shop/start', expect: [302], redirectTo: '/orders' }],
+      { fetchImpl },
+    );
+
+    expect(result?.ok).toBe(ok);
+    expect(JSON.stringify(result)).not.toContain('private');
+  });
+
   it('pass where each is answered short of a server error', async () => {
     const fetchImpl = site(
       new Map([

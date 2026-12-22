@@ -27,6 +27,8 @@ export type DeployCheck =
       readonly path: string;
       readonly expect?: readonly number[] | undefined;
       readonly contentType?: string | undefined;
+      readonly bodyIncludes?: string | undefined;
+      readonly redirectTo?: string | undefined;
     };
 
 /** How one path was answered, and how that was judged. */
@@ -113,8 +115,56 @@ function result(
   };
 }
 
+const MAX_BODY_BYTES = 65_536;
+
+async function checkBody(
+  response: Response,
+  marker: string,
+  path: string,
+): Promise<string | undefined> {
+  const reader = response.body?.getReader();
+  const missing = `${path} did not include the required text`;
+  if (!reader) return missing;
+  const bytes = Buffer.alloc(MAX_BODY_BYTES);
+  const target = Buffer.from(marker);
+  let length = 0;
+  try {
+    while (length < MAX_BODY_BYTES) {
+      const chunk = await reader.read();
+      if (chunk.done) return missing;
+      const part = chunk.value.subarray(0, MAX_BODY_BYTES - length);
+      const offset = Math.max(0, length - target.length + 1);
+      bytes.set(part, length);
+      length += part.length;
+      if (bytes.subarray(0, length).includes(target, offset)) return undefined;
+    }
+    return `${missing} in the first 64 KiB`;
+  } catch {
+    return `${path} could not read the response body`;
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // A stream that failed while reading can reject cancellation with the same error.
+    }
+  }
+}
+
+function redirectMatches(request: URL, response: Response, path: string): boolean {
+  const location = response.headers.get('location');
+  if (location === null || location === '') return false;
+  const target = URL.parse(location, request);
+  return (
+    target !== null &&
+    target.origin === request.origin &&
+    !target.username &&
+    !target.password &&
+    target.pathname === path
+  );
+}
+
 /** Why an answer fails the check; nothing where it passes. */
-function judged(check: DeployCheck, response: Response): string | undefined {
+function judged(check: DeployCheck, response: Response, request: URL): string | undefined {
   const path = pathOf(check);
   const said = (response.headers.get(EDGE_DEBUG_HEADER) ?? '').split(';');
   if (said.some((part) => NO_DEPLOYMENT.has(part.trim()))) {
@@ -133,6 +183,13 @@ function judged(check: DeployCheck, response: Response): string | undefined {
   if (expectedContentType !== undefined && contentType !== expectedContentType) {
     return `${path} returned ${contentType ?? 'no single Content-Type'}, expected ${expectedContentType}`;
   }
+  if (
+    typeof check !== 'string' &&
+    check.redirectTo !== undefined &&
+    !redirectMatches(request, response, check.redirectTo)
+  ) {
+    return `${path} did not redirect to the required path`;
+  }
   return undefined;
 }
 
@@ -148,13 +205,20 @@ export async function askPath(
   const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
   const { signal: stop } = options;
   try {
-    const response = await send(new URL(pathOf(check), options.origin), {
+    const request = new URL(pathOf(check), options.origin);
+    const response = await send(request, {
       headers: options.headers ?? {},
       redirect: 'manual',
       signal: stop === undefined ? timeout : AbortSignal.any([timeout, stop]),
     });
-    await response.body?.cancel();
-    return result(check, response.status, judged(check, response), response.headers);
+    let reason = judged(check, response, request);
+    if (reason === undefined && typeof check !== 'string' && check.bodyIncludes !== undefined) {
+      reason = await checkBody(response, check.bodyIncludes, check.path);
+    } else {
+      await response.body?.cancel();
+    }
+    if (stop?.aborted === true) return undefined;
+    return result(check, response.status, reason, response.headers);
   } catch (error) {
     if (stop?.aborted === true) {
       return undefined;

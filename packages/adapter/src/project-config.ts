@@ -12,6 +12,7 @@ import {
   rootRewriteHintSchema,
 } from '@stayingupwind/core/bundle';
 import { type CronJob, cronsSchema } from '@stayingupwind/core/cron';
+import { REDIRECT_STATUSES } from '@stayingupwind/core/request';
 import * as z from '@stayingupwind/core/schema';
 import { parse as parseJsonc, type ParseError, printParseErrorCode } from 'jsonc-parser';
 
@@ -232,10 +233,22 @@ const expectedStatusesSchema = z
   .array(z.number().int().min(MIN_EXPECTED_STATUS).max(MAX_EXPECTED_STATUS))
   .min(1)
   .max(MAX_EXPECTED_STATUSES);
+const MAX_MARKER_LENGTH = 1024;
 const expectingCheckSchema = z
   .object({
     path: checkPathSchema,
     expect: expectedStatusesSchema,
+    bodyIncludes: z
+      .string()
+      .max(MAX_MARKER_LENGTH)
+      .refine((text) => text.trim().length > 0, 'expected a non-empty body marker')
+      .optional(),
+    redirectTo: checkPathSchema
+      .refine(
+        (destination) => !/[?#\\]/u.test(destination),
+        'expected a redirect path without a query or fragment',
+      )
+      .optional(),
     contentType: z
       .string()
       .regex(
@@ -245,7 +258,13 @@ const expectingCheckSchema = z
       )
       .optional(),
   })
-  .strict();
+  .strict()
+  .refine((check) => {
+    return (
+      check.redirectTo === undefined ||
+      check.expect.every((status) => REDIRECT_STATUSES.has(status))
+    );
+  }, 'redirectTo requires redirect statuses');
 const checkSchema = z.union([checkPathSchema, expectingCheckSchema]);
 
 /**
@@ -276,7 +295,7 @@ const deploySchema = z
     /**
      * What a new deployment is asked for before it is made the live one; `/` when absent. Each is a
      * path, or `{ path, expect }` with the statuses that path is meant to answer with, and a
-     * `contentType` where it is meant to answer with one media type.
+     * `contentType`, `bodyIncludes` or `redirectTo` to check the type, body or redirect path.
      */
     checks: z.array(checkSchema).min(1).max(MAX_CHECKS).optional(),
     /** A nonce the edge mints for each document, as a deployment's policy would carry one. */

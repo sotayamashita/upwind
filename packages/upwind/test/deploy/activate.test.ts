@@ -211,6 +211,20 @@ describe('a later deployment', () => {
     expect(deploymentsOf(fake)[0]).toStrictEqual([{ version_id: 'v-old', percentage: 100 }]);
   });
 
+  it('keeps the live version when checkout shows a sign-in form', async () => {
+    const fake = fakeCloudflare();
+    const edge = edgeOf(fake, [{ version_id: 'v-old', percentage: 100 }]);
+    edge.check = () => Promise.resolve(new Response('Sign in'));
+
+    await expect(
+      activate({
+        ...inputOf(fake, edge),
+        checks: [{ path: '/checkout', expect: [200], bodyIncludes: 'Your basket' }],
+      }),
+    ).resolves.toMatchObject({ kind: 'kept', versionId: 'v-old' });
+    expect(deploymentsOf(fake)[0]).toStrictEqual([{ version_id: 'v-old', percentage: 100 }]);
+  });
+
   it('keeps the live version when a feed returns a login page with status 200', async () => {
     const fake = fakeCloudflare();
     const edge = edgeOf(fake, [{ version_id: 'v-old', percentage: 100 }]);
