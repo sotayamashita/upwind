@@ -2,6 +2,7 @@ import path from 'node:path';
 
 import * as z from '@stayingupwind/core/schema';
 
+import { MAX_WORKER_BYTES } from '../deploy/preflight.ts';
 import { readText } from '../migrate/files.ts';
 import type { Row, Snapshot } from './model.ts';
 
@@ -61,6 +62,45 @@ export async function sizeRows(projectDir: string): Promise<Row[]> {
     throw new Error('Invalid .arkor/dependencies.json');
   }
   return rows;
+}
+
+const MIB = 1_048_576;
+const HUNDREDTHS = 100;
+
+function headroom(name: string, value: string, reserve: string): Row {
+  const left = MAX_WORKER_BYTES - Number(value);
+  const direction = left < 0 ? 'over' : 'left';
+  let state: Row['state'] = 'ok';
+  if (left < 0) state = 'failed';
+  else if (left < Number(reserve) * MIB) state = 'review';
+  const amount = Math.abs(left) / MIB;
+  const exact = `${Math.abs(left)} ${Math.abs(left) === 1 ? 'byte' : 'bytes'}`;
+  const amountText =
+    amount > 0 && amount * HUNDREDTHS < 1
+      ? exact
+      : `${Math.floor(amount * HUNDREDTHS) / HUNDREDTHS} MiB`;
+  return {
+    area: 'Cloudflare',
+    name,
+    check: 'Worker headroom',
+    value: `${amountText} ${direction}`,
+    state,
+    detail: `${value} of ${MAX_WORKER_BYTES} uncompressed bytes · ${exact} ${direction} · Reserve ${reserve} MiB`,
+  };
+}
+
+export function workerHeadroom(snapshot: Snapshot, reserve: string): void {
+  if (!/^\d+$/u.test(reserve) || Number(reserve) > MAX_WORKER_BYTES / MIB)
+    throw new Error('Expected --cf-reserve to be a whole number of MiB from 0 to 64');
+  const functions = snapshot.rows.filter((row) => row.area === 'Size' && row.check === 'Function');
+  if (functions.length === 0)
+    throw new Error('--cf-reserve requires --sizes or a saved report with Function sizes');
+  snapshot.rows = snapshot.rows.filter(
+    (row) => row.area !== 'Cloudflare' || row.check !== 'Worker headroom',
+  );
+  for (const { name, value } of functions) {
+    snapshot.rows.push(headroom(name, value, reserve));
+  }
 }
 
 const MODULE_LIMIT = 10;

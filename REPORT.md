@@ -42,3 +42,14 @@ manual migration instructions. Review them before sharing.
 The command writes the report to stdout. It exits with 1 on invalid input or failed
 observations, including a failed source command. Review items, changes and unknowns are
 visible without failing the run.
+
+## Leave space for Cloudflare Workers
+
+For a Cloudflare build, run `upwind report --sizes --cf-reserve 4`. Each Function gets
+a separate reading against the 64 MiB uncompressed Worker limit. The reserve is a whole
+number of MiB from 0 to 64. Exactly 4 MiB left passes this example. Below 4 MiB is a
+review item, and exceeding the Worker limit fails the report. The check uses exact bytes,
+even when the displayed value is rounded. Modules are included in their Function.
+
+Use `--input saved.json --cf-reserve 4` to assess a saved size report without rebuilding.
+Omit the option on other hosts. A saved report retains its readings when reopened.

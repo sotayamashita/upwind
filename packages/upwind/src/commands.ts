@@ -202,6 +202,11 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
         description: 'Include uncompressed Function and module sizes',
       },
       {
+        long: 'cf-reserve',
+        value: 'MiB',
+        description: 'Warn below this much free space per Worker',
+      },
+      {
         long: 'format',
         value: 'format',
         description: 'Print html, markdown or json',

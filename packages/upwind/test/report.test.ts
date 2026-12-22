@@ -38,6 +38,106 @@ function inspection(decision: string) {
   });
 }
 
+function measuredReport(values: Record<string, number>) {
+  const rows = Object.entries(values).map(([name, bytes]) => {
+    return {
+      area: 'Size',
+      name,
+      check: 'Function',
+      value: String(bytes),
+      state: 'ok',
+      detail: 'bytes',
+    };
+  });
+  return save({
+    command: 'report',
+    version: 1,
+    createdAt: '2026-01-01T00:00:00.000Z',
+    commit: null,
+    rows,
+  });
+}
+
+describe('cloudflare Worker headroom', () => {
+  const mib = 1024 * 1024;
+
+  it('warns per Function even when the total shrinks, excluding removed Functions', () => {
+    const baseline = measuredReport({ app: 60 * mib, old: 10 * mib });
+    const current = measuredReport({ app: 61 * mib, small: mib });
+    const result = run(
+      '--input',
+      current,
+      '--compare',
+      baseline,
+      '--cf-reserve',
+      '4',
+      '--format',
+      'json',
+    );
+
+    expect(result.status).toBe(0);
+
+    const report = snapshotOf(JSON.parse(result.stdout));
+
+    expect(report.rows.filter((r) => r.area === 'Cloudflare')).toMatchObject([
+      { name: 'app', value: '3 MiB left', state: 'review' },
+      { name: 'small', value: '63 MiB left', state: 'ok' },
+    ]);
+
+    const saved = save(report);
+    for (const format of ['html', 'markdown'])
+      expect(run('--input', saved, '--format', format).stdout).toContain('3 MiB left');
+
+    expect(run('--input', current).stdout).not.toContain('MiB left');
+  });
+
+  it('uses exact bytes at the reserve and Worker limits', () => {
+    const file = measuredReport({
+      exact: 60 * mib,
+      near: 60 * mib + 1,
+      full: 64 * mib,
+      over: 64 * mib + 1,
+    });
+    const result = run('--input', file, '--cf-reserve', '4', '--format', 'json');
+
+    expect(result.status).toBe(1);
+
+    const rows = snapshotOf(JSON.parse(result.stdout)).rows.filter(
+      (row) => row.area === 'Cloudflare',
+    );
+
+    expect(rows.map((r) => r.state)).toStrictEqual(['ok', 'review', 'review', 'failed']);
+    expect(rows[3]?.value).toBe('1 byte over');
+    expect(rows[1]?.value).not.toBe('4.00 MiB left');
+  });
+
+  it('accepts a local --sizes measurement and ignores modules', () => {
+    const dir = projectDir();
+    writeFileSync(
+      path.join(dir, 'package.json'),
+      JSON.stringify({ dependencies: { next: '16.5.0' } }),
+    );
+    writeFileSync(
+      path.join(dir, '.arkor/dependencies.json'),
+      JSON.stringify({ app: { size: { bytes: mib }, modules: [{ name: 'a', bytes: mib }] } }),
+    );
+    const result = run(dir, '--sizes', '--cf-reserve', '0', '--format', 'json');
+
+    expect(result.status).toBe(0);
+    expect(
+      snapshotOf(JSON.parse(result.stdout)).rows.filter((row) => row.area === 'Cloudflare'),
+    ).toMatchObject([{ name: 'app', value: '63 MiB left' }]);
+  });
+
+  it('refuses invalid reserves and missing size evidence', () => {
+    for (const value of ['-1', '65', '1.5', '1e1', '']) {
+      expect(run('--input', measuredReport({ app: 1 }), '--cf-reserve', value).status).toBe(1);
+    }
+
+    expect(run('--input', inspection('static-page'), '--cf-reserve', '4').status).toBe(1);
+  });
+});
+
 function sizeComparison() {
   const dir = projectDir();
   writeFileSync(

@@ -11,7 +11,7 @@ import { collect } from './evidence.ts';
 import { historyOf } from './history.ts';
 import { compare, readJson, readSnapshot, snapshotOf, type Snapshot } from './model.ts';
 import { html, markdown } from './render.ts';
-import { sizeRows } from './sizes.ts';
+import { sizeRows, workerHeadroom } from './sizes.ts';
 
 const MAX_OUTPUT_BYTES = 16_777_216;
 const FORMATTERS = new Map<string, (report: Snapshot) => string>([
@@ -143,6 +143,8 @@ export async function runReport(args: CommandArgs): Promise<number> {
   const baseline = file === undefined ? undefined : await readSnapshot(file);
   const measured = await current(args);
   const report = baseline === undefined ? measured : compare(measured, baseline);
+  const reserve = args.value('cf-reserve');
+  if (reserve !== undefined) workerHeadroom(report, reserve);
   const history = await historyOf(args.values('history'), report);
   if (history.length > 0) report.history = history;
   process.stdout.write(`${formatter(report)}\n`);

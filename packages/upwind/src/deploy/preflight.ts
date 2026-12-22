@@ -57,7 +57,7 @@ export function assertWorkerCliBundle(bundle: DeploymentBundle): void {
 }
 
 /** What Cloudflare holds a Worker to, unpacked — 64 MiB; `dependencies.ts` in the adapter splits by it. */
-const MAX_WORKER_BYTES = 67_108_864;
+export const MAX_WORKER_BYTES = 67_108_864;
 /** How many variables and secrets one Worker may have on Workers Paid. */
 const MAX_WORKER_VARIABLES = 128;
 /** How many Workers an account may hold on Workers Paid. */
