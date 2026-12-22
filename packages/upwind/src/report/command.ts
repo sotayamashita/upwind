@@ -90,7 +90,42 @@ function environmentOptions(args: CommandArgs) {
   return { environment, envFiles: envFiles.map((file) => path.resolve(file)) };
 }
 
-async function current(args: CommandArgs): Promise<Snapshot> {
+function requiredPaths(args: CommandArgs) {
+  return [...new Set(args.values('require-static'))].map((selector) => {
+    const anonymous = selector.startsWith('anonymous:');
+    const name = anonymous ? selector.slice('anonymous:'.length) : selector;
+    if (refusalOfPath(name) !== undefined || name.includes('?') || name.includes('#'))
+      throw new Error(
+        'Expected --require-static /path or anonymous:/path without a query or fragment',
+      );
+    return { name, check: anonymous ? 'anonymous GET' : 'browser navigation GET' };
+  });
+}
+
+function checkStatic(report: Snapshot, requirements: ReturnType<typeof requiredPaths>): void {
+  if (requirements.length === 0) return;
+  report.rows = report.rows.filter((row) => row.area !== 'Static delivery');
+  for (const { name, check } of requirements) {
+    const observed = report.rows.find(
+      (row) => row.area === 'Delivery' && row.name === name && row.check === check,
+    );
+    const value = observed?.value ?? 'Not measured';
+    const passed = observed?.state !== 'failed' && (value === 'static-page' || value === 'static');
+    report.rows.push({
+      area: 'Static delivery',
+      name,
+      check,
+      value,
+      state: passed ? 'ok' : 'failed',
+      detail: 'Requires a stored static page or file for this request.',
+    });
+  }
+}
+
+async function current(
+  args: CommandArgs,
+  requirements: ReturnType<typeof requiredPaths>,
+): Promise<Snapshot> {
   const [directory = '.', ...rest] = args.positionals;
   if (rest.length > 0) throw new Error('Expected at most one project directory');
   const files = args.values('input');
@@ -112,7 +147,10 @@ async function current(args: CommandArgs): Promise<Snapshot> {
   const environmentItems =
     environment === undefined ? [] : await environmentRows(projectDir, environment, envFiles);
   if (local) {
-    inputs.push(...localInputs(projectDir, paths, envFiles));
+    const extra = new Set(
+      requirements.map((item) => item.name).filter((name) => !paths.includes(name)),
+    );
+    inputs.push(...localInputs(projectDir, [...paths, ...extra], envFiles));
   }
   const { rows, deploymentId } = collect(inputs);
   rows.push(...environmentItems);
@@ -141,7 +179,9 @@ export async function runReport(args: CommandArgs): Promise<number> {
   if (formatter === undefined) throw new Error('Expected --format html, markdown or json');
   const file = args.value('compare');
   const baseline = file === undefined ? undefined : await readSnapshot(file);
-  const measured = await current(args);
+  const requirements = requiredPaths(args);
+  const measured = await current(args, requirements);
+  checkStatic(measured, requirements);
   const report = baseline === undefined ? measured : compare(measured, baseline);
   const history = await historyOf(args.values('history'), report);
   if (history.length > 0) report.history = history;

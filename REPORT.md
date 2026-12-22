@@ -20,6 +20,18 @@ An anonymous request and a browser navigation are distinct. A Next.js cache HIT 
 the edge served a static page. No baseline means no comparison. Changes require interpretation
 and do not predict production traffic or cost.
 
+## Require static delivery in CI
+
+Use `upwind report --require-static /pricing` to inspect the route and require a stored
+page or file for browser navigation. Add `--require-static anonymous:/pricing` to check
+an anonymous GET too. Repeat the option for each path you want to protect.
+
+`upwind report --input after.json --require-static /pricing` checks the saved observation
+without running your app. Missing or unknown evidence, a partial shell or a request
+passed to a Function fails the requirement (exit 1). The report keeps the original
+delivery observations alongside the verdict. A Next.js cache hit alone cannot satisfy it.
+Without an explicit requirement a delivery change alone still exits 0.
+
 ## Reuse measurements
 
 To include checks or inspect with custom environment files, collect the results separately.

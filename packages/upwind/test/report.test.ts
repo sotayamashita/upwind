@@ -382,3 +382,95 @@ describe('upwind report', () => {
     expect(run('--path', '/\\somewhere.example').stderr).toContain('Supply a local path');
   });
 });
+
+describe('required static delivery', () => {
+  const route = '/pricing';
+  const browser = 'browser navigation GET';
+  const anonymous = 'anonymous GET';
+  function inspect(navigation: string) {
+    return save({
+      command: 'inspect',
+      ok: true,
+      path: route,
+      answers: [
+        { request: browser, status: 200, edge: { decision: navigation } },
+        { request: anonymous, status: 200, edge: { decision: 'passthrough' } },
+      ],
+    });
+  }
+
+  it('checks only the selected requests and keeps the original observations', () => {
+    const file = inspect('static-page');
+
+    expect(run('--input', file, '--require-static', route).status).toBe(0);
+
+    const both = run(
+      '--input',
+      file,
+      '--require-static',
+      route,
+      '--require-static',
+      'anonymous:/pricing',
+      '--format',
+      'json',
+    );
+
+    expect(both.status).toBe(1);
+
+    const rows = snapshotOf(JSON.parse(both.stdout)).rows;
+
+    expect(rows).toStrictEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          area: 'Delivery',
+          check: anonymous,
+          value: 'passthrough',
+          state: 'ok',
+        }),
+        expect.objectContaining({ area: 'Static delivery', check: anonymous, state: 'failed' }),
+        expect.objectContaining({ area: 'Static delivery', check: browser, state: 'ok' }),
+      ]),
+    );
+  });
+
+  it.each(['passthrough', 'shell', 'unknown'])(
+    'fails for %s even when comparison is optional',
+    (decision) => {
+      const file = inspect(decision);
+      const before = run('--input', inspect('static-page'), '--format', 'json');
+      const result = run(
+        '--input',
+        file,
+        '--compare',
+        save(JSON.parse(before.stdout)),
+        '--require-static',
+        route,
+        '--format',
+        'json',
+      );
+
+      expect(result.status).toBe(1);
+      expect(snapshotOf(JSON.parse(result.stdout)).rows).toContainEqual(
+        expect.objectContaining({ area: 'Static delivery', state: 'failed', value: decision }),
+      );
+    },
+  );
+
+  it('fails closed on missing evidence and accepts a static file', () => {
+    const file = inspect('static');
+    const missing = run('--input', file, '--require-static', '/missing', '--format', 'markdown');
+
+    expect(missing.status).toBe(1);
+    expect(missing.stdout).toContain('Not measured');
+    expect(run('--input', file, '--require-static', route).status).toBe(0);
+  });
+
+  it('rejects unsafe or ambiguous selectors without printing their value', () => {
+    for (const invalid of ['//host', '/foo?private', '/foo#hash', 'other:/foo']) {
+      const bad = run('--input', inspection('static'), '--require-static', invalid);
+
+      expect(bad.status).toBe(1);
+      expect(bad.stderr).not.toContain('private');
+    }
+  });
+});

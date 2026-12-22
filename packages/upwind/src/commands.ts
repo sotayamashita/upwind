@@ -192,6 +192,12 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
     ],
     options: [
       {
+        long: 'require-static',
+        value: 'path',
+        repeatable: true,
+        description: 'Require a static page or file',
+      },
+      {
         long: 'path',
         value: 'path',
         repeatable: true,
@@ -216,9 +222,9 @@ export const COMMANDS: readonly (CommandSpec & { readonly section: CommandSectio
       {
         long: 'environment',
         value: 'name',
-        description: 'Compare a Wrangler environment (default for top-level)',
+        description: 'Check Wrangler settings (default for top-level)',
       },
-      { ...ENV_FILE, description: 'Read secrets for --environment and inspect' },
+      { ...ENV_FILE, description: 'Read secrets for reports and inspect' },
       {
         long: 'compare',
         value: 'file',
