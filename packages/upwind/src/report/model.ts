@@ -14,6 +14,7 @@ const rowSchema = z.object({
   detail: z.string(),
   state: z.enum(['ok', 'review', 'failed', 'unknown', 'changed']),
   nextCache: z.string().optional(),
+  runtime: z.literal('node-container').optional(),
   before: z.string().optional(),
   deltaBytes: z.number().int().optional(),
 });

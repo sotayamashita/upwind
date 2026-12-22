@@ -1,8 +1,13 @@
 import path from 'node:path';
 
+import {
+  appFunctions,
+  deploymentBundleSchema,
+  isNodeContainerFunction,
+} from '@stayingupwind/core/bundle';
 import * as z from '@stayingupwind/core/schema';
 
-import { MAX_WORKER_BYTES } from '../deploy/preflight.ts';
+import { BUNDLE_PATH, MAX_WORKER_BYTES } from '../deploy/preflight.ts';
 import { readText } from '../migrate/files.ts';
 import type { Row, Snapshot } from './model.ts';
 
@@ -26,11 +31,24 @@ const record = z.object({
 });
 const dependencies = z.record(label, z.unknown());
 
+async function containerNames(projectDir: string): Promise<Set<string>> {
+  const raw = await readText(path.join(projectDir, BUNDLE_PATH));
+  const names = new Set<string>();
+  if (raw === undefined) return names;
+  const bundle = deploymentBundleSchema.safeParse(JSON.parse(raw));
+  if (!bundle.success) throw new Error('Cannot identify Function runtimes in .arkor/bundle.json');
+  for (const [name, spec] of appFunctions(bundle.data)) {
+    if (isNodeContainerFunction(spec)) names.add(name);
+  }
+  return names;
+}
+
 export async function sizeRows(projectDir: string): Promise<Row[]> {
   const rows: Row[] = [];
   const contents = await readText(path.join(projectDir, '.arkor', 'dependencies.json'));
   if (contents === undefined)
     throw new Error('Cannot read .arkor/dependencies.json. Run upwind build before --sizes.');
+  const containers = await containerNames(projectDir);
   try {
     const data = dependencies.parse(JSON.parse(contents));
     for (const [name, entry] of Object.entries(data)) {
@@ -43,6 +61,7 @@ export async function sizeRows(projectDir: string): Promise<Row[]> {
         name,
         check: 'Function',
         value: String(size.bytes),
+        ...(containers.has(name) && { runtime: 'node-container' as const }),
         state: 'ok',
         detail: 'Uncompressed bytes in .arkor/dependencies.json',
       });
@@ -73,34 +92,52 @@ function headroom(name: string, value: string, reserve: string): Row {
   let state: Row['state'] = 'ok';
   if (left < 0) state = 'failed';
   else if (left < Number(reserve) * MIB) state = 'review';
-  const amount = Math.abs(left) / MIB;
-  const exact = `${Math.abs(left)} ${Math.abs(left) === 1 ? 'byte' : 'bytes'}`;
-  const amountText =
-    amount > 0 && amount * HUNDREDTHS < 1
-      ? exact
-      : `${Math.floor(amount * HUNDREDTHS) / HUNDREDTHS} MiB`;
+  const distance = Math.abs(left);
+  const exact = `${distance} ${distance === 1 ? 'byte' : 'bytes'}`;
+  const hundredths = Math.floor((distance / MIB) * HUNDREDTHS);
+  const amount = hundredths === 0 && distance > 0 ? exact : `${hundredths / HUNDREDTHS} MiB`;
   return {
     area: 'Cloudflare',
     name,
     check: 'Worker headroom',
-    value: `${amountText} ${direction}`,
+    value: `${amount} ${direction}`,
     state,
     detail: `${value} of ${MAX_WORKER_BYTES} uncompressed bytes · ${exact} ${direction} · Reserve ${reserve} MiB`,
   };
 }
 
-export function workerHeadroom(snapshot: Snapshot, reserve: string): void {
+export function assertReserve(reserve: string): void {
   if (!/^\d+$/u.test(reserve) || Number(reserve) > MAX_WORKER_BYTES / MIB)
     throw new Error('Expected --cf-reserve to be a whole number of MiB from 0 to 64');
+}
+
+function isHeadroom(row: Row): boolean {
+  return row.area === 'Cloudflare' && row.check === 'Worker headroom';
+}
+
+export function workerHeadroom(snapshot: Snapshot, reserve: string): void {
   const functions = snapshot.rows.filter((row) => row.area === 'Size' && row.check === 'Function');
   if (functions.length === 0)
     throw new Error('--cf-reserve requires --sizes or a saved report with Function sizes');
-  snapshot.rows = snapshot.rows.filter(
-    (row) => row.area !== 'Cloudflare' || row.check !== 'Worker headroom',
+  const saved = new Map(
+    snapshot.rows.filter((row) => isHeadroom(row)).map((row) => [row.name, row.before]),
   );
-  for (const { name, value } of functions) {
-    snapshot.rows.push(headroom(name, value, reserve));
+  snapshot.rows = snapshot.rows.filter((row) => !isHeadroom(row));
+  for (const { name, value, runtime } of functions) {
+    if (runtime === 'node-container') continue;
+    const row = headroom(name, value, reserve);
+    // A saved comparison keeps its baseline under a new reserve.
+    const before = saved.get(name);
+    if (before !== undefined) {
+      row.before = before;
+      if (row.state === 'ok' && row.value !== before) row.state = 'changed';
+    }
+    snapshot.rows.push(row);
   }
+  // A saved history ends with this report, whose failures may have just changed.
+  const latest = snapshot.history?.at(-1);
+  if (latest !== undefined)
+    latest.failures = snapshot.rows.filter((row) => row.state === 'failed').length;
 }
 
 const MODULE_LIMIT = 10;

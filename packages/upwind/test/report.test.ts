@@ -5,7 +5,8 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import { snapshotOf } from '../src/report/model.ts';
-import { projectDir } from './deploy/bundle.ts';
+import { sizeRows } from '../src/report/sizes.ts';
+import { bundleOf, deployableFunction, projectDir, writeBundle } from './deploy/bundle.ts';
 
 function run(...args: string[]) {
   return spawnSync(
@@ -108,7 +109,109 @@ describe('cloudflare Worker headroom', () => {
 
     expect(rows.map((r) => r.state)).toStrictEqual(['ok', 'review', 'review', 'failed']);
     expect(rows[3]?.value).toBe('1 byte over');
-    expect(rows[1]?.value).not.toBe('4.00 MiB left');
+    expect(rows[1]?.value).toBe('3.99 MiB left');
+  });
+
+  it('compares headroom with the reading in a saved baseline', () => {
+    const json = ['--cf-reserve', '4', '--format', 'json'];
+    const before = run('--input', measuredReport({ app: 10 * mib }), ...json);
+    const baseline = save(JSON.parse(before.stdout));
+    const current = measuredReport({ app: 20 * mib });
+    const after = run('--input', current, '--compare', baseline, ...json);
+
+    expect(
+      snapshotOf(JSON.parse(after.stdout)).rows.filter((row) => row.area === 'Cloudflare'),
+    ).toMatchObject([{ before: '54 MiB left', value: '44 MiB left', state: 'changed' }]);
+
+    const again = run('--input', save(JSON.parse(after.stdout)), ...json);
+
+    expect(snapshotOf(JSON.parse(again.stdout)).rows).toStrictEqual(
+      snapshotOf(JSON.parse(after.stdout)).rows,
+    );
+  });
+
+  it('counts a new headroom failure in a saved history', () => {
+    const rows = [
+      {
+        area: 'Size',
+        name: 'app',
+        check: 'Function',
+        value: String(65 * mib),
+        state: 'ok',
+        detail: 'bytes',
+      },
+    ];
+    const report = { command: 'report', version: 1, commit: null, rows };
+    const first = save({ ...report, createdAt: '2026-01-01T00:00:00.000Z' });
+    const second = save({ ...report, createdAt: '2026-01-02T00:00:00.000Z' });
+    const saved = run('--input', second, '--history', first, '--format', 'json');
+    const result = run(
+      '--input',
+      save(JSON.parse(saved.stdout)),
+      '--cf-reserve',
+      '4',
+      '--format',
+      'json',
+    );
+
+    expect(result.status).toBe(1);
+    expect(
+      snapshotOf(JSON.parse(result.stdout)).history?.map((point) => point.failures),
+    ).toStrictEqual([0, 1]);
+  });
+
+  it('keeps container sizes without applying the Worker limit when replayed', async () => {
+    const dir = projectDir();
+    const worker = deployableFunction(dir);
+    writeBundle(
+      dir,
+      bundleOf(worker, {
+        v: 11,
+        routerReferences: 'one-pass',
+        functions: {
+          app: {
+            runtime: 'node-container',
+            entrypoint: 'upwind/server.mjs',
+            artifact: { sha256: 'a'.repeat(64), byteLength: 2048, contentType: 'application/gzip' },
+            abi: {
+              nodeVersion: '24.22.1',
+              nodeAbi: '137',
+              platform: 'linux',
+              arch: 'x64',
+              libc: 'glibc',
+            },
+          },
+          middleware: worker,
+        },
+      }),
+    );
+    writeFileSync(
+      path.join(dir, '.arkor/dependencies.json'),
+      JSON.stringify({
+        app: { size: { bytes: 100 * mib }, modules: [] },
+        middleware: { size: { bytes: 61 * mib }, modules: [] },
+      }),
+    );
+    const rows = await sizeRows(dir);
+    const file = save({
+      command: 'report',
+      version: 1,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      commit: null,
+      rows,
+    });
+    const result = run('--input', file, '--cf-reserve', '4', '--format', 'json');
+
+    expect(result.status).toBe(0);
+
+    const saved = snapshotOf(JSON.parse(result.stdout)).rows;
+
+    expect(saved).toContainEqual(
+      expect.objectContaining({ area: 'Size', name: 'app', value: String(100 * mib) }),
+    );
+    expect(saved.filter((row) => row.area === 'Cloudflare')).toMatchObject([
+      { name: 'middleware', state: 'review' },
+    ]);
   });
 
   it('accepts a local --sizes measurement and ignores modules', () => {
@@ -135,6 +238,9 @@ describe('cloudflare Worker headroom', () => {
     }
 
     expect(run('--input', inspection('static-page'), '--cf-reserve', '4').status).toBe(1);
+    // An invalid reserve is refused before any input is read.
+    expect(run('--input', 'missing.json', '--cf-reserve', '65').stderr).toContain('--cf-reserve');
+    expect(run('--compare', 'missing.json', '--cf-reserve', '4').stderr).toContain('--sizes');
   });
 });
 

@@ -52,4 +52,6 @@ review item, and exceeding the Worker limit fails the report. The check uses exa
 even when the displayed value is rounded. Modules are included in their Function.
 
 Use `--input saved.json --cf-reserve 4` to assess a saved size report without rebuilding.
+Node containers identified in the build keep their sizes but skip the Worker limit.
+Older reports lack this information. Regenerate them before checking a mixed build.
 Omit the option on other hosts. A saved report retains its readings when reopened.
