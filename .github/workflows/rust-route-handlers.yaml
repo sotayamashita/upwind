@@ -73,19 +73,24 @@ jobs:
         run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - if: matrix.suite == 'compiler'
         run: pnpm install --frozen-lockfile
-      - if: matrix.suite == 'compiler'
-        run: pnpm exec vitest run packages/adapter/test/rust-compiler*.test.ts
-        env:
-          UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
-      - name: Build and test the Rust palette example
+      - name: Test the compiler and the standalone Rust palette example
         if: matrix.suite == 'compiler'
-        working-directory: examples/next-rust
         run: |
-          pnpm install --frozen-lockfile
-          pnpm test
-          pnpm build
-          node tests/worker.mjs
+          UPWIND_TEST_RUST=1 pnpm exec vitest run packages/adapter/test/rust-compiler*.test.ts &
+          compiler=$!
+          (
+            cd examples/next-rust
+            pnpm install --frozen-lockfile
+            pnpm test
+            pnpm build
+            node tests/worker.mjs
+          ) &
+          palette=$!
+          status=0
+          wait "$compiler" || status=1
+          wait "$palette" || status=1
+          exit "$status"
       - name: Build the newer Turbopack pairs after compiler checks
         if: matrix.suite == 'compiler'
         run: |
