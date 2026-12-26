@@ -117,7 +117,7 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint cache and local validation
         if: ${{ matrix.group == 'cache-local' }}
-        run: pnpm exec eslint packages/cache packages/local --max-warnings 0
+        run: printf '%s\n' packages/cache packages/local | xargs -P 2 -n 1 pnpm exec eslint --max-warnings 0
         env:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint all remaining files
