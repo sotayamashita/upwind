@@ -19,17 +19,17 @@ env:
 
 jobs:
   native-function:
-    name: Linux native Function artifact
+    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.next }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
       # Leave room for PR checks while the native fixtures compile.
-      max-parallel: 10
+      max-parallel: 8
       matrix:
-        node: [24.24.0, 26.15.1]
         # Admit both release-independent legs before the parallelism cap holds back later builds.
         next: ['16.5.3', '16.5.2', '16.5.1', '16.5.0', '16.4.6', '16.4.5', '16.4.4', '16.4.3']
+        node: [24.24.0, 26.15.1]
         include:
           - next: '16.4.3'
             next-commit: 29bbeab09981148ade186e8599ecdede15abc281
