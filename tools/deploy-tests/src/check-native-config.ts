@@ -19,7 +19,7 @@ export async function nativeConfigScenario(input: {
   readonly deploy: (dir: string, env: NodeJS.ProcessEnv) => Promise<unknown>;
   readonly holds: (message: string, condition: boolean) => void;
 }): Promise<void> {
-  const host = await fakeHost(input.deploymentId);
+  const host = await fakeHost(input.deploymentId, 'moves', 'at once');
   try {
     await input.deploy(input.appDir, {
       ...input.env,

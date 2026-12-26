@@ -43,14 +43,14 @@ export async function workspaceScenario(check: WorkspaceCheck): Promise<void> {
     scripts: { build: `cd ${PACKAGES}/${BUILT} && node build.mjs` },
   };
   writeFileSync(path.join(root, 'package.json'), `${JSON.stringify(manifest, null, 2)}\n`);
-  const host = await fakeHost(check.deploymentId);
+  const host = await fakeHost(check.deploymentId, 'moves', 'at once');
   try {
     const url = `http://127.0.0.1:${String(host.port)}`;
     const deployed = await deploy(root, { ...check.env, ARKOR_API_URL: url });
     const [first] = readFileSync(path.join(root, '.adapter-build.log'), 'utf8').split('\n', 1);
     holds(
       'a workspace that builds one package is deployed from the bundle beside that package',
-      deployed.stdout.trim() === url &&
+      deployed.stdout.trim() === `http://127.0.0.1:${String(host.ownPort)}` &&
         host.registered() === BUNDLE_BUILD_ID &&
         host.uploaded().length === 1,
     );
@@ -76,13 +76,14 @@ export async function workspaceScenario(check: WorkspaceCheck): Promise<void> {
     path.join(stale, 'bundle.json'),
     JSON.stringify({ ...leftOver, deploymentId: `${check.deploymentId}0` }),
   );
-  const again = await fakeHost(check.deploymentId);
+  const again = await fakeHost(check.deploymentId, 'moves', 'at once');
   try {
     const url = `http://127.0.0.1:${String(again.port)}`;
     const deployed = await deploy(root, { ...check.env, ARKOR_API_URL: url });
     holds(
       'a bundle another build left, naming another deployment, is passed over',
-      deployed.stdout.trim() === url && again.uploaded().length === 1,
+      deployed.stdout.trim() === `http://127.0.0.1:${String(again.ownPort)}` &&
+        again.uploaded().length === 1,
     );
   } finally {
     again.close();
