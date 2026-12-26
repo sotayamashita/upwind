@@ -28,7 +28,8 @@ jobs:
       max-parallel: 10
       matrix:
         node: [24.24.0, 26.15.1]
-        next: ['16.4.3', '16.4.4', '16.4.5', '16.4.6', '16.5.0', '16.5.1', '16.5.2', '16.5.3']
+        # Admit both release-independent legs before the parallelism cap holds back later builds.
+        next: ['16.5.3', '16.5.2', '16.5.1', '16.5.0', '16.4.6', '16.4.5', '16.4.4', '16.4.3']
         include:
           - next: '16.4.3'
             next-commit: 29bbeab09981148ade186e8599ecdede15abc281
@@ -115,7 +116,7 @@ jobs:
           git -C "$fixture_source" remote add origin https://github.com/vercel/next.js.git
           git -C "$fixture_source" sparse-checkout init --no-cone
           git -C "$fixture_source" sparse-checkout set --no-cone '/test/e2e/prerender-native-module/' '/test/e2e/app-dir/turbopack-reports/'
-          git -C "$fixture_source" fetch --no-tags --depth=1 origin "$NEXT_COMMIT"
+          git -C "$fixture_source" fetch --no-tags --depth=1 --filter=blob:none origin "$NEXT_COMMIT"
           git -C "$fixture_source" checkout --detach FETCH_HEAD
           test "$(git -C "$fixture_source" rev-parse HEAD)" = "$NEXT_COMMIT"
       - name: Build and invoke the official native fixture and fallback path
