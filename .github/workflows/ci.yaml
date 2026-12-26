@@ -108,16 +108,16 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Type-aware linting reads the SDK and auth declarations emitted by the build.
       - run: pnpm build
-      # These two prefixes and the complementary full-repository scan cover every lint target.
+      # The package groups and the complementary repository scan cover every lint target.
       # Keep the same typed config in each process, including imported types from other packages.
       - name: Lint compiler and runtime
         if: ${{ matrix.group == 'compiler-runtime' }}
         run: pnpm exec eslint packages/adapter packages/runtime --max-warnings 0 --concurrency 3
         env:
           NODE_OPTIONS: --max-old-space-size=8192
-      - name: Lint cache and local validation
+      - name: Lint cache, local validation and core
         if: ${{ matrix.group == 'cache-local' }}
-        run: printf '%s\n' packages/cache packages/local | xargs -P 2 -n 1 pnpm exec eslint --max-warnings 0
+        run: printf '%s\n' packages/cache packages/local packages/core | xargs -P 3 -n 1 pnpm exec eslint --max-warnings 0
         env:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint all remaining files
@@ -125,9 +125,9 @@ jobs:
         # Keep each TypeScript project in one process so workers don't all load its declarations.
         run: |
           xargs -P 3 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
-          packages/upwind packages/host
-          packages/edge tools/deploy-tests
-          . --ignore-pattern 'packages/{adapter,runtime,cache,local,upwind,host,edge}/**' --ignore-pattern 'tools/deploy-tests/**'
+          packages/upwind
+          packages/edge
+          . --ignore-pattern 'packages/{adapter,runtime,cache,local,core,upwind,edge}/**'
           EOF
         env:
           NODE_OPTIONS: --max-old-space-size=8192
