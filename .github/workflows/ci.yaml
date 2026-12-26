@@ -636,16 +636,17 @@ jobs:
           cache: pnpm
           cache-dependency-path: web-site/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
-      - name: Website tests and adapter selection
+      - name: Website tests
+        timeout-minutes: 2
+        run: node --test scripts/*.test.mjs
+      - name: Adapter selection, documentation links and the Agent Skill against the published CLI
         timeout-minutes: 2
         run: |
-          node --test scripts/*.test.mjs
-          node scripts/check-adapter-config.mjs "$RUNNER_TEMP/website-adapter-config-check.json"
-      - name: Documentation links, and the Agent Skill against the published CLI
-        timeout-minutes: 2
-        run: |
-          node scripts/docs/check.mjs
-          node scripts/skill.mjs --check
+          xargs -P 3 -L 1 node <<EOF
+          scripts/check-adapter-config.mjs "$RUNNER_TEMP/website-adapter-config-check.json"
+          scripts/docs/check.mjs
+          scripts/skill.mjs --check
+          EOF
       - run: pnpm run typegen
       - run: pnpm typecheck
       - name: Website design rules and pictures
