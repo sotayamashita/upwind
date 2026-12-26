@@ -81,7 +81,7 @@ mixture; it defaults to `latest,canary`. `--fixture <name>` builds one of them, 
 above, which has to be given versions it was written for. `--keep` leaves the temporary application
 in place and prints where, for when a failure needs looking at rather than reading about.
 
-The Go workflow uses `--overlap-installs` to install the next fixture while the current build
+The Go and Rust workflows use `--overlap-installs` to install the next fixture while the current build
 runs. Builds and their checks still run one at a time. By default, installs also run in sequence.
 
 Each version gets a copy of the fixture in a directory of its own, with `npm` rather than `pnpm`:

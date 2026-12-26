@@ -89,14 +89,14 @@ jobs:
       - name: Build the newer Turbopack pairs after compiler checks
         if: matrix.suite == 'compiler'
         run: |
-          xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
           --versions 16.5.2,16.5.3 --fixture next-rust-routes
           --versions 16.5.2,16.5.3 --fixture next-rust-routes-single
           EOF
       - name: Build Webpack and the older Turbopack pairs
         if: matrix.suite == 'routes'
         run: |
-          xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
           --versions 16.5.0,16.5.1 --fixture next-rust-routes-webpack
           --versions 16.5.2,16.5.3 --fixture next-rust-routes-webpack
           --versions 16.5.0,16.5.1 --fixture next-rust-routes
