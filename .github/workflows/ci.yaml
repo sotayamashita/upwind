@@ -107,7 +107,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Type-aware linting reads the SDK and auth declarations emitted by the build.
-      - run: pnpm --filter @stayingupwind/sdk --filter @stayingupwind/auth build
+      - run: pnpm build
       # These two prefixes and the complementary full-repository scan cover every lint target.
       # Keep the same typed config in each process, including imported types from other packages.
       - name: Lint compiler and runtime
@@ -117,13 +117,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint cache and local validation
         if: ${{ matrix.group == 'cache-local' }}
-        run: pnpm exec eslint packages/cache packages/local --max-warnings 0 --concurrency 3
+        run: pnpm exec eslint packages/cache packages/local --max-warnings 0
         env:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint all remaining files
         if: ${{ matrix.group == 'remaining' }}
         run: >-
-          pnpm lint --concurrency 3
+          pnpm lint --concurrency 2
           --ignore-pattern 'packages/adapter/**'
           --ignore-pattern 'packages/runtime/**'
           --ignore-pattern 'packages/cache/**'
