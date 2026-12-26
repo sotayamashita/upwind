@@ -210,7 +210,13 @@ jobs:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # Vitest starts projects alphabetically, leaving the long local stack suite late in a mixed shard.
+      # Group by measured project time. The complementary selection includes new projects and runtime:workers.
+      - if: matrix.shard == 1
+        run: pnpm test --project adapter
+      - if: matrix.shard == 2
+        run: pnpm test --project runtime --project upwind
+      - if: matrix.shard == 3
+        run: pnpm test --project '!local' --project '!adapter' --project '!runtime' --project '!upwind'
       - if: matrix.shard == 4
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
@@ -220,10 +226,6 @@ jobs:
           packages/local/test/check.test.ts -t "$parts"
           packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
           EOF
-      - if: matrix.shard != 4
-        run: pnpm test --project '!local' --shard="$SHARD_INDEX/3"
-        env:
-          SHARD_INDEX: ${{ matrix.shard }}
 
   integration:
     name: Build integrations (Node ${{ matrix.node }})
