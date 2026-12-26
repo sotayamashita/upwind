@@ -239,25 +239,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Base64 encoding and error contracts on both Node releases
         run: pnpm --filter @stayingupwind/core exec vitest run --config vitest.config.mts test/bytes.test.ts
       # Packing the generated application needs the same built packages as the unit suites.
       - run: pnpm build
-      - name: Turbopack external output and Webpack server rendering
+      - name: Build and verify two isolated Next.js fixtures at a time
         run: |
           matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          pnpm check:matrix --fixture next-external-output --versions "$matrix_next_version"
-          pnpm check:matrix --fixture next-webpack --versions "$matrix_next_version"
-      - name: Prerenders a request asks for, under Cache Components
-        run: |
-          matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          pnpm check:matrix --fixture next-prerender-on-demand --versions "16.2.0,$matrix_next_version"
-      - name: WebSocket Worker and development integration
-        run: |
-          matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --fixture next-websocket --versions "16.2.0,$matrix_next_version"
+          xargs -P 2 -L 1 env <<EOF
+          UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --fixture next-websocket --versions 16.2.0,$matrix_next_version
+          pnpm check:matrix --fixture next-prerender-on-demand --versions 16.2.0,$matrix_next_version
+          pnpm check:matrix --fixture next-external-output --versions $matrix_next_version
+          pnpm check:matrix --fixture next-webpack --versions $matrix_next_version
+          EOF
       # The compiler a new application installs is independent of this workspace's catalog. Pack
       # its own dependencies locally so a release PR does not require its version on npm already.
       - name: Generated application typecheck
@@ -397,6 +392,8 @@ jobs:
           retention-days: 14
 
   instrumentation:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -412,7 +409,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Node handler lifetime after completed GET responses
@@ -426,13 +422,8 @@ jobs:
         run: |
           set -euo pipefail
           matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          failed=0
-          for fixture in next-edge-instrumentation next-edge-instrumentation-no-own next-edge-instrumentation-baseline; do
-            if ! pnpm check:matrix --fixture "$fixture" --versions "$matrix_next_version"; then
-              failed=1
-            fi
-          done
-          exit "$failed"
+          printf '%s\n' next-edge-instrumentation next-edge-instrumentation-no-own next-edge-instrumentation-baseline |
+            xargs -P 3 -n 1 pnpm check:matrix --versions "$matrix_next_version" --fixture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
