@@ -730,10 +730,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
-          cache-dependency-path: ${{ matrix.directory }}/pnpm-lock.yaml
-      # The website has its own lockfile and installs the released CLI and adapter as dev
-      # dependencies. Audit both dependency graphs, including their build tools.
-      # Auditing the locked dependency graph does not need install scripts or build outputs.
-      - run: pnpm install --frozen-lockfile --ignore-scripts
+      # Audit reads each lockfile directly. Still reject manifests that have drifted from it.
+      - run: pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level low
