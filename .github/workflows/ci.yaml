@@ -49,7 +49,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Start a real image through the local native namespace
         run: pnpm exec vitest run --project upwind packages/upwind/test/local-container-runtime.test.ts
@@ -67,7 +66,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # First, because two packages are read through the `dist` they are built into rather than
       # through their sources — `@stayingupwind/sdk` and `@stayingupwind/auth`, both of which an
@@ -107,7 +105,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Type-aware linting reads the SDK and auth declarations emitted by the build.
       - run: pnpm build
@@ -158,7 +155,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:deploy-tests
 
@@ -174,7 +170,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # Native namespaces, SQLite storage, workflows and capability isolation, all local.
@@ -211,7 +206,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # Vitest starts projects alphabetically, leaving the long local stack suite late in a mixed shard.
@@ -246,7 +240,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Base64 encoding and error contracts on both Node releases
         run: pnpm --filter @stayingupwind/core exec vitest run --config vitest.config.mts test/bytes.test.ts
@@ -417,7 +410,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Node handler lifetime after completed GET responses
@@ -522,7 +514,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Before packing, as the deploy workflow's build: the adapter's `exports` name its `dist/`.
       - run: pnpm build
