@@ -569,8 +569,6 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -578,8 +576,9 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
-        adapter: [upwind, opennext, vinext]
+        adapter: [opennext, upwind, vinext]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       ACCOUNT_JOB: ${{ github.workspace }}/tools/deploy-tests/scripts/account-job.sh
