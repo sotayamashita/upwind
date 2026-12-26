@@ -431,13 +431,8 @@ jobs:
         run: |
           set -euo pipefail
           matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          failed=0
-          for fixture in next-edge-instrumentation next-edge-instrumentation-no-own next-edge-instrumentation-baseline; do
-            if ! pnpm check:matrix --fixture "$fixture" --versions "$matrix_next_version"; then
-              failed=1
-            fi
-          done
-          exit "$failed"
+          printf '%s\n' next-edge-instrumentation next-edge-instrumentation-no-own next-edge-instrumentation-baseline |
+            xargs -P 3 -n 1 pnpm check:matrix --versions "$matrix_next_version" --fixture
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
