@@ -48,11 +48,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
+          cache: ${{ matrix.suite == 'proxy' && 'pnpm' || '' }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.4'
           cache: false
-      - run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
+      # The middleware audit resolves Next's prepare-destination from the adapter's dev dependencies.
+      - if: matrix.suite == 'proxy'
+        run: pnpm install --frozen-lockfile
+      - if: matrix.suite == 'routes'
+        run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - if: matrix.suite == 'proxy'
         run: go test ./packages/adapter/src/go-routes/...
         env:
