@@ -217,9 +217,12 @@ jobs:
           node-version-file: package.json
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Keep each project's environment and isolation; Vitest shards whole test files.
       - run: pnpm build
-      - run: pnpm test --shard="$SHARD_INDEX/4"
+      # Vitest starts projects alphabetically, leaving the long local stack suite late in a mixed shard.
+      - if: matrix.shard == 4
+        run: pnpm test --project local
+      - if: matrix.shard != 4
+        run: pnpm test --project '!local' --shard="$SHARD_INDEX/3"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
 
