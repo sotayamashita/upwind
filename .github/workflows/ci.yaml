@@ -300,6 +300,8 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   twoslash:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -318,7 +320,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - name: Record the exact SDK baseline checkout
         env:
           UPWIND_MATRIX_PROOF_DIR: ${{ runner.temp }}/twoslash-proof
@@ -336,7 +337,7 @@ jobs:
           writeFileSync(path.join(directory, 'checkout.json'), `${JSON.stringify({ head, baseline, productionPackagesUnchanged: changed === '' }, null, 2)}\n`);
           appendFileSync(process.env.GITHUB_ENV, `UPWIND_MATRIX_SDK_HEAD=${head}\nUPWIND_MATRIX_PROOF_DIR=${directory}\n`);
           NODE
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Compiled Twoslash route and emitted Function
         run: pnpm check:matrix --fixture next-twoslash --versions 16.4.5
@@ -350,6 +351,8 @@ jobs:
           retention-days: 14
 
   large-prerender:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
@@ -366,7 +369,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - name: Record the exact SDK checkout
         env:
           UPWIND_MATRIX_PROOF_DIR: ${{ runner.temp }}/large-prerender-proof
@@ -381,7 +383,7 @@ jobs:
           writeFileSync(path.join(directory, 'checkout.json'), `${JSON.stringify({ head }, null, 2)}\n`);
           appendFileSync(process.env.GITHUB_ENV, `UPWIND_MATRIX_SDK_HEAD=${head}\nUPWIND_MATRIX_PROOF_DIR=${directory}\n`);
           NODE
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Large completed pages and emitted Function
         run: pnpm check:matrix --fixture next-large-prerender-bodies --versions 16.4.5

@@ -9,15 +9,15 @@
   },
   "dependencies": {
     "@stayingupwind/core": "workspace:*",
-    "@stayingupwind/local": "workspace:*"
+    "@stayingupwind/local": "workspace:*",
+    "miniflare": "catalog:",
+    "ws": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",
     "@types/ws": "catalog:",
-    "miniflare": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "ws": "catalog:"
+    "vitest": "catalog:"
   },
   "engines": {
     "node": ">=24"
