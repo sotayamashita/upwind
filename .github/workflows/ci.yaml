@@ -243,8 +243,6 @@ jobs:
           EOF
 
   integration:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
