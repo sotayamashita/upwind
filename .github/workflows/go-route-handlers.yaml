@@ -59,7 +59,11 @@ jobs:
           GOOS: js
           GOARCH: wasm
       - run: pnpm --filter @stayingupwind/adapter build
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
-      - run: pnpm check:matrix --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+      - name: Build Go route fixtures two at a time
+        run: |
+          xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
+          --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+          EOF

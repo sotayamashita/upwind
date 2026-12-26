@@ -77,7 +77,11 @@ jobs:
           pnpm test
           pnpm build
           node tests/worker.mjs
-      - run: pnpm check:matrix --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes
-      - run: pnpm check:matrix --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-single
-      - run: pnpm check:matrix --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-webpack
+      - name: Build Rust route fixtures two at a time
+        run: |
+          xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
+          --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-webpack
+          --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes
+          --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-single
+          EOF
       - run: sccache --show-stats
