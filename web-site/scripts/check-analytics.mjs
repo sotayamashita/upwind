@@ -172,19 +172,20 @@ async function handOff(page, origin) {
   // What is copied is what the panel shows, to the character.
   assert.equal(await hero.locator('#check [data-check-text]').textContent(), first);
   await hero.getByText('Copied. Paste it into your coding agent.').waitFor();
-  await arrived('landing:agent_prompt_copy');
   await hero.locator('#check [data-check-prompt] summary').click();
-  await arrived('landing:prompt_view');
 
   // The example results: opened, turned to another app, looked into, and the same prompt taken from it.
   await hero.getByRole('button', { name: 'See example results' }).click();
-  await arrived('landing:example_report_view');
   const report = page.getByRole('dialog', { name: 'Example results' });
   await report.getByRole('button', { name: 'OpenNext' }).click();
-  await arrived('landing:example_report_select');
   for (const detail of ['What wasn’t tested', 'View proposed changes', 'View CLI output']) {
     await report.getByText(detail).filter({ visible: true }).click();
   }
+  // Let independent interactions share a PostHog batch before checking delivery.
+  await arrived('landing:agent_prompt_copy');
+  await arrived('landing:prompt_view');
+  await arrived('landing:example_report_view');
+  await arrived('landing:example_report_select');
   await until('the details of the example results', () => {
     const seen = events().filter(({ event }) => event === 'landing:example_report_detail_view');
     return (
@@ -202,14 +203,13 @@ async function handOff(page, origin) {
 
   // The panel's switch to the commands and back, and a question opened: each is its own event.
   await hero.getByRole('button', { name: 'Use the CLI' }).click();
-  await arrived('site:check_mode_switch');
   await hero.locator('#check [data-check-inspect]').click();
+  await arrived('site:check_mode_switch');
   await until('the choice of the command that only reads', () =>
     events().some(({ properties }) => properties.check_mode === 'inspect'),
   );
   await hero.locator('#check [data-check-switch]').click();
   await page.locator('#faq-compare summary').click();
-  await arrived('landing:faq_toggle');
 
   // The prompts, one job each: the first is the same text, folded away until it is asked for.
   const section = page.locator('#content section[data-track-section="agents"]');
@@ -224,7 +224,6 @@ async function handOff(page, origin) {
 
   // Another goal's prompt; refused, it never says "Copied", opens, and is the text selected.
   await section.getByText('Try it and keep Vercel').click();
-  await arrived('landing:agent_goal_select');
   await clipboard(page, false);
   await section.getByRole('button', { name: 'Copy prompt' }).click();
   await section.getByText(/^Not copied/u).waitFor();
@@ -235,6 +234,8 @@ async function handOff(page, origin) {
     'the refused prompt to be selected',
     async () => (await page.evaluate(() => getSelection()?.toString())) === other,
   );
+  await arrived('landing:faq_toggle');
+  await arrived('landing:agent_goal_select');
   await until('the refusal of the other goal', () =>
     events().some(
       ({ event, properties }) =>
@@ -414,11 +415,11 @@ async function visit(origin) {
     await page.keyboard.press('Control+C');
     await page.evaluate(() => getSelection()?.removeAllRanges());
     await page.keyboard.press('Control+KeyK');
-    await arrived('docs:search_dialog_view');
+    await page.locator('dialog[open] input').waitFor();
     await page.keyboard.type(SECRET);
+    await arrived('docs:search_dialog_view');
     await arrived('docs:search_results_view');
     await page.keyboard.press('Escape');
-    await arrived('docs:search_dialog_cancel');
 
     // An error that names something of the visitor's, and one that is no error at all.
     await page.evaluate((secret) => {
@@ -427,7 +428,6 @@ async function visit(origin) {
       }, 0);
       Promise.reject(secret);
     }, SECRET);
-    await arrived('$exception');
 
     // A click on nothing, which is a dead click and a point of the heatmap.
     await page.evaluate(() => {
@@ -450,6 +450,8 @@ async function visit(origin) {
       },
       DEAD_CLICK_MS * 4,
     );
+    await arrived('docs:search_dialog_cancel');
+    await arrived('$exception');
     await arrived('$$heatmap');
     await arrived('$web_vitals');
 
