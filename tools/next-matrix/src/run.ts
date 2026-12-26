@@ -477,7 +477,12 @@ function isFixtureSource(source: string): boolean {
  * workspace package and must not become one — the catalog pins a single Next.js for this
  * repository, which is the very thing the matrix is here to look past.
  */
-async function build(fixture: Fixture, version: string, keep: boolean): Promise<Outcome> {
+async function build(
+  fixture: Fixture,
+  version: string,
+  keep: boolean,
+  previous: Promise<void>,
+): Promise<Outcome> {
   const work = await mkdtemp(path.join(os.tmpdir(), `upwind-${fixture.name}-`));
   const app = path.join(work, fixture.name);
   try {
@@ -508,6 +513,7 @@ async function build(fixture: Fixture, version: string, keep: boolean): Promise<
       );
     }
     await run(process.execPath, [await npmCli(), 'install', '--no-audit', '--no-fund'], installDir);
+    await previous;
     // The Go Proxy fixtures import the SDK as 16.5.1 names it, and still build with the releases
     // before it, which name it `next/go`.
     await importInstalledGoSdk(app, installDir);
@@ -546,8 +552,6 @@ async function build(fixture: Fixture, version: string, keep: boolean): Promise<
       await run(process.execPath, ['check-browser-polyfills.mjs'], app);
     }
     return { fixture: fixture.name, version, problems: await checkOutput(fixture, app) };
-  } catch (error) {
-    return { fixture: fixture.name, version, problems: explain(error) };
   } finally {
     if (keep) {
       console.log(`      kept: ${app}`);
@@ -606,17 +610,32 @@ async function main(): Promise<void> {
   console.log(`  versions: ${describeVersions(wanted, versions)}\n`);
 
   const outcomes: Outcome[] = [];
+  const overlap = argv.includes('--overlap-installs');
+  async function runOne(fixture: Fixture, version: string, previous: Promise<void>): Promise<void> {
+    const label = `  building ${fixture.name} with next@${version} … `;
+    if (!overlap) process.stdout.write(label);
+    let outcome: Outcome;
+    try {
+      outcome = await build(fixture, version, keep, previous);
+    } catch (error) {
+      outcome = { fixture: fixture.name, version, problems: explain(error) };
+    }
+    // Even an early install failure must be reported after the preceding build.
+    await previous;
+    outcomes.push(outcome);
+    console.log(`${overlap ? label : ''}${outcome.problems.length === 0 ? '✓' : '✗'}`);
+    for (const problem of outcome.problems) console.log(`      ${problem}`);
+  }
+
+  let pending = Promise.resolve();
   for (const version of versions) {
     for (const fixture of fixtures) {
-      process.stdout.write(`  building ${fixture.name} with next@${version} … `);
-      const outcome = await build(fixture, version, keep);
-      outcomes.push(outcome);
-      console.log(outcome.problems.length === 0 ? '✓' : '✗');
-      for (const problem of outcome.problems) {
-        console.log(`      ${problem}`);
-      }
+      const previous = pending;
+      pending = runOne(fixture, version, previous);
+      await (overlap ? previous : pending);
     }
   }
+  await pending;
 
   const failed = outcomes.filter((one) => one.problems.length > 0);
   if (failed.length > 0) {
