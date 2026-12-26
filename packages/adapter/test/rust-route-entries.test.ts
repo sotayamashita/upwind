@@ -339,8 +339,14 @@ describe('rust App Router entries', () => {
     try {
       close = watchRustRoutes(project, extensions, initial);
       await vi.waitFor(async () => {
+        // The error entry can be published before the sibling's first watch refresh.
+        const sibling = compiler.mock.calls.filter(([{ sourcePath }]) => sourcePath === otherRoute);
+
         await expect(readFile(entry, 'utf8')).resolves.toContain('ENOENT');
+        expect(sibling).toHaveLength(2);
       });
+      // Let probes from attaching the missing branch settle before measuring unrelated edits.
+      await delay(SETTLE_MS);
       const calls = compiler.mock.calls.length;
       await writeFile(path.join(shared, 'unrelated'), '');
       await delay(SETTLE_MS);
