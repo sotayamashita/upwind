@@ -228,6 +228,7 @@ jobs:
         run: pnpm test --project '!local' --shard="$SHARD_INDEX/3"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/vitest-compile-cache
 
   integration:
     name: Build integrations (Node ${{ matrix.node }})
