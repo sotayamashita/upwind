@@ -14,7 +14,6 @@ function rawSpecifier(visit: Visit): string | undefined {
   if (node.type === 'ImportExpression')
     return stringOf(node['source']) ?? refuse('dynamic original module import');
   if (
-    node.type !== 'CallExpression' ||
     !identifier(node['callee']) ||
     node['callee'].name !== 'require' ||
     declaration('require', visit.scopes) !== undefined
@@ -45,7 +44,9 @@ export function originalTurbopackImports(
   tracked: ReadonlyMap<Node, NodeManifestTurbopackImport>,
 ): readonly NodeManifestTurbopackImport[] {
   const result: NodeManifestTurbopackImport[] = [];
-  const ordered = visits.toSorted((left, right) => left.node.start - right.node.start);
+  const ordered = visits
+    .filter(({ node }) => node.type === 'ImportExpression' || node.type === 'CallExpression')
+    .toSorted((left, right) => left.node.start - right.node.start);
   for (const visit of ordered) {
     const specifier = rawSpecifier(visit);
     if (specifier === undefined) continue;
