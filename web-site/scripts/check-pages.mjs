@@ -60,7 +60,7 @@ function standInClipboard() {
 }
 
 let failed = 0;
-async function check(name, action) {
+async function runCase(name, action) {
   try {
     await action();
     console.log(`ok    ${name}`);
@@ -75,6 +75,13 @@ async function run(origin) {
   const browser = await chromium.launch(
     executablePath === undefined ? { channel: 'chrome' } : { executablePath },
   );
+
+  const active = new Set();
+  async function check(name, action) {
+    if (active.size >= 3) await Promise.race(active);
+    const task = runCase(name, action).finally(() => active.delete(task));
+    active.add(task);
+  }
 
   /** A page of the site at a width, with the stand-in clipboard, handed to `action`. */
   async function on(url, width, action, { height = 1000, css } = {}) {
@@ -108,10 +115,14 @@ async function run(origin) {
       }
       await page.evaluate(() => document.fonts.ready);
       // Until the page's script runs: the picker's choices are disabled before it does.
-      if (/^\/(?:ja|en)$/u.test(url)) {
+      if (url === '/' || /^\/(?:ja|en)$/u.test(url)) {
         await page.locator('#agents input:enabled').first().waitFor({ state: 'attached' });
       } else {
-        await page.waitForTimeout(400);
+        // The docs theme switch only reports the browser's scheme after hydration.
+        await page
+          .locator('header nav button[aria-pressed]')
+          .first()
+          .waitFor({ state: 'attached' });
       }
       await action(page, context);
       assert.deepEqual(errors, [], 'the page threw');
@@ -730,7 +741,10 @@ async function run(origin) {
               break;
             }
             // Past the transition of the colours, which is where the ring used to vanish.
-            await page.waitForTimeout(500);
+            await page.waitForFunction(
+              () =>
+                !document.getAnimations().some((animation) => animation instanceof CSSTransition),
+            );
             seen.push(
               await page.evaluate(() => {
                 const element = document.activeElement;
@@ -911,6 +925,7 @@ async function run(origin) {
       }),
     );
   } finally {
+    await Promise.all(active);
     await browser.close();
   }
 }

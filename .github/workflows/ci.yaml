@@ -634,20 +634,17 @@ jobs:
           node scripts/brand/render.mjs --check
       # Build the website with its released adapter, independently of workspace packages.
       - run: pnpm build
-      # In the runner's own Chrome, on the build just made (the middleware check below builds again
-      # for itself): where the pages stand between a phone and a desk, and what a copy does when the
-      # clipboard is slow or refuses.
-      - name: Built pages in a browser
-        timeout-minutes: 5
-        run: node scripts/check-pages.mjs
+      # Preview reads .arkor and dev writes .next/dev. The middleware rebuild must wait for preview.
+      - name: Built pages and analytics in separate browsers
+        timeout-minutes: 6
+        run: |
+          xargs -P 2 -L 1 timeout <<'EOF'
+          5m node scripts/check-pages.mjs
+          4m node scripts/check-analytics.mjs
+          EOF
       - name: Compiled Edge middleware behavior
         timeout-minutes: 2
         run: node scripts/check-middleware.mjs
-      # In the runner's own Chrome: what the browser sends holds nothing of a visitor's text, and a
-      # prompt is copied and linked as it is shown.
-      - name: Analytics payloads and prompts for agents
-        timeout-minutes: 4
-        run: node scripts/check-analytics.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
