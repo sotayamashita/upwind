@@ -90,15 +90,15 @@ jobs:
       - if: matrix.suite == 'compiler'
         run: |
           printf '%s\n' 16.5.0,16.5.1 16.5.2,16.5.3 |
-            xargs -P 2 -n 1 pnpm check:matrix --fixture next-rust-routes-single --versions
+            xargs -P 2 -n 1 pnpm check:matrix --fixture next-rust-routes --versions
       - name: Build Rust route fixtures two at a time
         if: matrix.suite == 'routes'
         run: |
           xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
           --versions 16.5.0,16.5.1 --fixture next-rust-routes-webpack
           --versions 16.5.2,16.5.3 --fixture next-rust-routes-webpack
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes
-          --versions 16.5.2,16.5.3 --fixture next-rust-routes
+          --versions 16.5.0,16.5.1 --fixture next-rust-routes-single
+          --versions 16.5.2,16.5.3 --fixture next-rust-routes-single
           EOF
       - run: sccache --show-stats
 
