@@ -56,6 +56,23 @@ function bindingAt(input: ReturnType<typeof authored>, snippet: string, name: st
   return declaration(name, visit.scopes);
 }
 
+describe('shared AST traversal', () => {
+  it('visits only own syntax fields, preserving sibling order on the traversal stack', () => {
+    const left = { type: 'Identifier', name: 'a', start: 0, end: 1 };
+    const right = { type: 'Identifier', name: 'b', start: 2, end: 3 };
+    const root = {
+      __proto__: { inherited: left },
+      type: 'SequenceExpression',
+      start: 0,
+      end: 3,
+      expressions: [left, right],
+    };
+
+    expect(childrenOf(root)).toStrictEqual([root.expressions]);
+    expect(visitTree(root).map(({ node }) => node)).toStrictEqual([root, right, left]);
+  });
+});
+
 describe('named class expression scopes from authored AST only', () => {
   it('binds the original class node throughout heritage, computed keys and the body', () => {
     const input = authored(

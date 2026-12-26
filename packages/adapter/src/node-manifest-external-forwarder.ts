@@ -1,5 +1,4 @@
 import type { Node as AstNode } from '@oxc-project/types';
-import { parseAst } from 'rolldown/parseAst';
 
 import { isNode, listOf, type Node } from './lexical-scope.ts';
 import { nativeBindings } from './native-ast.ts';
@@ -9,6 +8,7 @@ import {
   propertyName,
   reference,
   stringOf,
+  privateSourceTraversal,
   visitTree,
 } from './node-manifest-consumer-ast.ts';
 import {
@@ -220,14 +220,14 @@ function forwardedImport(
   return specifier === undefined ? undefined : { kind: 'external', specifier };
 }
 
+const parseOriginal = privateSourceTraversal();
+
 /** Identity-only classification. The actual resolved producer and all callers still need proof. */
 export function directExternalNamespace(
   projection: NodeManifestTurbopackProjection,
 ): string | undefined {
   if (projection.exports.kind !== 'commonjs') return undefined;
-  const program: unknown = parseAst(projection.original.code);
-  if (!isNode(program)) return undefined;
-  const node = visitTree(program).find((visit) => {
+  const node = parseOriginal(projection.original)?.all.find((visit) => {
     return (
       visit.node.start === projection.factory.start &&
       visit.node.end === projection.factory.end &&

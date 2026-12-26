@@ -1,12 +1,10 @@
-import { parseAst } from 'rolldown/parseAst';
-
 import { isNode, listOf, type Node, type Scope } from './lexical-scope.ts';
 import {
   declaration,
   identifier,
   propertyName,
   reference,
-  visitTree,
+  privateSourceTraversal,
   type Visit,
 } from './node-manifest-consumer-ast.ts';
 import { inspectExportBindings } from './node-manifest-export-probe.ts';
@@ -46,10 +44,7 @@ interface StoredProof {
 const PROOFS = new WeakMap<NodeManifestRouteKindProof, StoredProof>();
 const EXPORT_METHODS: ReadonlySet<string> = new Set(['n', 's', 'v']);
 
-function parsed(code: string): Node | undefined {
-  const value: unknown = parseAst(code);
-  return isNode(value) ? value : undefined;
-}
+const parseOriginal = privateSourceTraversal();
 
 function bindingScope(visit: Visit, name: string): Scope | undefined {
   return visit.scopes.findLast((scope) => scope.declared.has(name));
@@ -292,10 +287,9 @@ function reviewed(input: NodeManifestRouteKindInput): boolean {
     !fresh.factory.ids.includes(fresh.moduleId)
   )
     return false;
-  const program = parsed(fresh.original.code);
-  if (program === undefined) return false;
-  const all = visitTree(program);
-  const visits = new Map(all.map((visit) => [visit.node, visit]));
+  const parsed = parseOriginal(fresh.original);
+  if (parsed === undefined) return false;
+  const { all, parents: visits } = parsed;
   const factories = all.filter(
     (visit) => visit.node.start === fresh.factory.start && visit.node.end === fresh.factory.end,
   );

@@ -35,6 +35,31 @@ function chunk(body = CALLER): NodeManifestTurbopackSource {
 }
 
 describe('next Turbopack manifest factory projections', () => {
+  it('checks the current bytes and rebuilds the projection when a source object is reused', () => {
+    const original = { ...source('module.exports=[1,(ctx)=>{ctx.i(2);}];') };
+    const first = projectNodeManifestTurbopackFactory(original, 1);
+    const next = source('module.exports=[1,(ctx)=>{ctx.i(3);}];');
+    original.code = next.code;
+
+    expect(() => projectNodeManifestTurbopackFactory(original, 1)).toThrow('source byte identity');
+
+    original.sha256 = next.sha256;
+    const changed = projectNodeManifestTurbopackFactory(original, 1);
+
+    expect(changed.imports).not.toStrictEqual(first.imports);
+    expect(changed).toStrictEqual(projectNodeManifestTurbopackFactory(next, 1));
+  });
+
+  it('keeps original imports in source order across calls and dynamic imports', () => {
+    const original = chunk('require("first"); other(); import("second"); require("last");');
+
+    expect(projectNodeManifestTurbopackFactory(original, 1).imports).toStrictEqual([
+      { kind: 'external', specifier: 'first' },
+      { kind: 'external', specifier: 'second' },
+      { kind: 'external', specifier: 'last' },
+    ]);
+  });
+
   it('preserves export-name data while escaping characters unsafe in generated source', () => {
     const name = '</script>\u{2028}\u{2029}';
     const original = source(

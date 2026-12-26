@@ -4,8 +4,12 @@ import { parseAst } from 'rolldown/parseAst';
 
 import { AuditError } from './dependencies.ts';
 import { isNode, listOf, type Node } from './lexical-scope.ts';
-import { identifier, propertyName } from './node-manifest-consumer-ast.ts';
-import { projectTurbopackFactory, turbopackModuleId } from './node-manifest-turbopack-factory.ts';
+import { identifier, propertyName, visitTree } from './node-manifest-consumer-ast.ts';
+import {
+  projectTurbopackFactory,
+  turbopackModuleId,
+  type TurbopackTraversal,
+} from './node-manifest-turbopack-factory.ts';
 import {
   turbopackStrictStatement as strictStatement,
   turbopackStrictWrapper as strictWrapper,
@@ -195,17 +199,31 @@ function appendFactories(
   if (pending.length > 0) refuseTurbopack('missing factory');
 }
 
-function checkedTurbopackProgram(source: NodeManifestTurbopackSource): Node {
-  if (turbopackDigest(source.code) !== source.sha256) refuseTurbopack('source byte identity');
-  const program: unknown = parseAst(source.code);
+interface ParsedChunk {
+  readonly code: string;
+  readonly program: Node;
+  traversal?: TurbopackTraversal;
+}
+
+// Keep only the private syntax tree and scopes. Each projection must validate its own factory and mode.
+const programs = new WeakMap<NodeManifestTurbopackSource, ParsedChunk>();
+
+function checkedChunk(source: NodeManifestTurbopackSource): ParsedChunk {
+  const { code, sha256 } = source;
+  if (turbopackDigest(code) !== sha256) refuseTurbopack('source byte identity');
+  const cached = programs.get(source);
+  if (cached?.code === code) return cached;
+  const program: unknown = parseAst(code);
   if (!isNode(program) || program.type !== 'Program') refuseTurbopack('source program');
-  return program;
+  const parsed = { code, program };
+  programs.set(source, parsed);
+  return parsed;
 }
 
 /** Whether a chunk's registration leads with a strict factory table; false for any other program. */
 export function nodeManifestTurbopackNestedTable(source: NodeManifestTurbopackSource): boolean {
   try {
-    const first = listOf(registration(checkedTurbopackProgram(source)), 'elements')[0];
+    const first = listOf(registration(checkedChunk(source).program), 'elements')[0];
     return (
       isNode(first) &&
       (first.type === 'ArrayExpression' || strictWrapper(first, true) !== undefined)
@@ -219,7 +237,11 @@ export function nodeManifestTurbopackNestedTable(source: NodeManifestTurbopackSo
 export function nodeManifestTurbopackFactories(
   source: NodeManifestTurbopackSource,
 ): readonly NodeManifestTurbopackFactory[] {
-  const table = registration(checkedTurbopackProgram(source));
+  return factoriesOf(checkedChunk(source).program);
+}
+
+function factoriesOf(program: Node): readonly NodeManifestTurbopackFactory[] {
+  const table = registration(program);
   const result: NodeManifestTurbopackFactory[] = [];
   appendFactories(table, result, new Set(), true);
   if (result.length === 0) refuseTurbopack('empty factory table');
@@ -231,11 +253,14 @@ export function projectNodeManifestTurbopackFactory(
   id: NodeManifestTurbopackModuleId,
   mode: 'strict' | 'dependencies' = 'strict',
 ): NodeManifestTurbopackProjection {
-  const factory = nodeManifestTurbopackFactories(source).find((candidate) =>
-    candidate.ids.includes(id),
-  );
+  const chunk = checkedChunk(source);
+  const factory = factoriesOf(chunk.program).find((candidate) => candidate.ids.includes(id));
   if (factory === undefined) return refuseTurbopack('unknown module id');
-  return projectTurbopackFactory(source, factory, checkedTurbopackProgram(source), {
+  if (chunk.traversal === undefined) {
+    const visits = visitTree(chunk.program);
+    chunk.traversal = { visits, parents: new Map(visits.map((visit) => [visit.node, visit])) };
+  }
+  return projectTurbopackFactory(source, factory, chunk.traversal, {
     mode,
     moduleId: id,
   });
