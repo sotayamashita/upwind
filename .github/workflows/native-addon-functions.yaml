@@ -19,14 +19,17 @@ env:
 
 jobs:
   native-function:
-    name: Linux native Function artifact
+    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.next }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
+      # Leave room for PR checks while the native fixtures compile.
+      max-parallel: 8
       matrix:
+        # Admit both release-independent legs before the parallelism cap holds back later builds.
+        next: ['16.5.3', '16.5.2', '16.5.1', '16.5.0', '16.4.6', '16.4.5', '16.4.4', '16.4.3']
         node: [24.24.0, 26.15.1]
-        next: ['16.4.3', '16.4.4', '16.4.5', '16.4.6', '16.5.0', '16.5.1', '16.5.2', '16.5.3']
         include:
           - next: '16.4.3'
             next-commit: 29bbeab09981148ade186e8599ecdede15abc281
@@ -55,10 +58,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+          cache: ${{ env.RELEASE_INDEPENDENT == 'true' && 'pnpm' || '' }}
+      - name: Build the adapter and its test prerequisites
         id: build
+        run: |
+          if [[ "$RELEASE_INDEPENDENT" == true ]]; then
+            pnpm install --frozen-lockfile
+            pnpm build
+          else
+            # The adapter bundles the native cache worker, which reads deploy sources directly.
+            pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... --filter @stayingupwind/deploy... install --prod --frozen-lockfile
+            pnpm --filter @stayingupwind/adapter build
+          fi
       - name: Create an isolated artifact mount
         run: sudo install -d -m 0777 /bundle
       - name: Compile, package and invoke a real native addon
@@ -69,29 +80,15 @@ jobs:
       - name: Verify failure diagnostic filesystem boundaries
         if: env.RELEASE_INDEPENDENT == 'true'
         run: pnpm exec vitest run --project adapter packages/adapter/test/native-next-diagnostics.test.ts
-      - name: Verify the fixed Node dependency evaluation guard
+      - name: Verify Node dependency guards, Turbopack selection and original export closures
         if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-jwt-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed Node fast-jwt evaluation guard (Next.js 16.4.4 to 16.5.3)
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-fast-jwt-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed WebSocket optional dependency guard
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-ws-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed Turbopack selector specialization
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-turbopack-selector-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify complete original Node export closures
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-raw-closure-integration.test.ts
+        run: >-
+          pnpm exec vitest run --project adapter
+          packages/adapter/test/node-jwt-guard-integration.test.ts
+          packages/adapter/test/node-fast-jwt-guard-integration.test.ts
+          packages/adapter/test/node-ws-guard-integration.test.ts
+          packages/adapter/test/node-turbopack-selector-integration.test.ts
+          packages/adapter/test/node-raw-closure-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
       - name: Check out the fixed Next.js ${{ matrix.next }} native fixtures
@@ -105,7 +102,7 @@ jobs:
           git -C "$fixture_source" remote add origin https://github.com/vercel/next.js.git
           git -C "$fixture_source" sparse-checkout init --no-cone
           git -C "$fixture_source" sparse-checkout set --no-cone '/test/e2e/prerender-native-module/' '/test/e2e/app-dir/turbopack-reports/'
-          git -C "$fixture_source" fetch --no-tags --depth=1 origin "$NEXT_COMMIT"
+          git -C "$fixture_source" fetch --no-tags --depth=1 --filter=blob:none origin "$NEXT_COMMIT"
           git -C "$fixture_source" checkout --detach FETCH_HEAD
           test "$(git -C "$fixture_source" rev-parse HEAD)" = "$NEXT_COMMIT"
       - name: Build and invoke the official native fixture and fallback path
