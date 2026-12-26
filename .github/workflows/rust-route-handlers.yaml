@@ -29,10 +29,17 @@ env:
 
 jobs:
   rust:
+    name: rust (${{ matrix.suite }})
     strategy:
       fail-fast: false
       matrix:
-        suite: [compiler, routes, webpack]
+        include:
+          - suite: compiler
+            fixture: next-rust-routes-single
+          - suite: routes
+            fixture: next-rust-routes
+          - suite: webpack
+            fixture: next-rust-routes-webpack
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -78,24 +85,16 @@ jobs:
         env:
           UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
-      - name: Build and verify the Webpack routes
-        if: matrix.suite == 'webpack'
+      - name: Build and verify ${{ matrix.fixture }}
+        env:
+          FIXTURE: ${{ matrix.fixture }}
         run: |
-          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs --fixture next-rust-routes-webpack <<'EOF'
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs --fixture "$FIXTURE" <<'EOF'
           --versions 16.5.0,16.5.1
           --versions 16.5.2,16.5.3
           EOF
-      - name: Build and verify the Turbopack routes
-        if: matrix.suite == 'routes'
-        run: |
-          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes
-          --versions 16.5.2,16.5.3 --fixture next-rust-routes
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes-single
-          --versions 16.5.2,16.5.3 --fixture next-rust-routes-single
-          EOF
       - name: Build and test the Rust palette example
-        if: matrix.suite == 'compiler'
+        if: matrix.suite == 'routes'
         working-directory: examples/next-rust
         run: |
           pnpm install --frozen-lockfile
