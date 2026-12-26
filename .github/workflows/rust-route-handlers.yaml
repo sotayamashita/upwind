@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [compiler, routes]
+        suite: [compiler, routes, webpack]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -69,7 +69,7 @@ jobs:
           tar -xzf bindgen.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$bindgen/wasm-bindgen"
           tar -xzf sccache.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$cache/sccache"
           echo "RUSTC_WRAPPER=$HOME/.cargo/bin/sccache" >> "$GITHUB_ENV"
-      - if: matrix.suite == 'routes'
+      - if: matrix.suite != 'compiler'
         run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - if: matrix.suite == 'compiler'
         run: pnpm install --frozen-lockfile
@@ -78,24 +78,24 @@ jobs:
         env:
           UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
-      - name: Build the newer Turbopack pairs after compiler checks
-        if: matrix.suite == 'compiler'
+      - name: Build and verify the Webpack routes
+        if: matrix.suite == 'webpack'
+        run: |
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs --fixture next-rust-routes-webpack <<'EOF'
+          --versions 16.5.0,16.5.1
+          --versions 16.5.2,16.5.3
+          EOF
+      - name: Build and verify the Turbopack routes
+        if: matrix.suite == 'routes'
         run: |
           xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
+          --versions 16.5.0,16.5.1 --fixture next-rust-routes
           --versions 16.5.2,16.5.3 --fixture next-rust-routes
+          --versions 16.5.0,16.5.1 --fixture next-rust-routes-single
           --versions 16.5.2,16.5.3 --fixture next-rust-routes-single
           EOF
-      - name: Build Webpack and the older Turbopack pairs
-        if: matrix.suite == 'routes'
-        run: |
-          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes-webpack
-          --versions 16.5.2,16.5.3 --fixture next-rust-routes-webpack
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes
-          --versions 16.5.0,16.5.1 --fixture next-rust-routes-single
-          EOF
       - name: Build and test the Rust palette example
-        if: matrix.suite == 'routes'
+        if: matrix.suite == 'compiler'
         working-directory: examples/next-rust
         run: |
           pnpm install --frozen-lockfile
@@ -111,5 +111,5 @@ jobs:
     timeout-minutes: 5
     permissions: {}
     steps:
-      - name: Require both Rust suites
+      - name: Require all Rust suites
         run: test '${{ needs.rust.result }}' = success
