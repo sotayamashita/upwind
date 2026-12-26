@@ -34,7 +34,10 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
+  # Queue short jobs after the lock check so long shards can start first, even when the lock check fails.
   containers:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Native Container startup
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,7 +49,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Start a real image through the local native namespace
         run: pnpm exec vitest run --project upwind packages/upwind/test/local-container-runtime.test.ts
@@ -64,7 +66,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # First, because two packages are read through the `dist` they are built into rather than
       # through their sources — `@stayingupwind/sdk` and `@stayingupwind/auth`, both of which an
@@ -158,6 +159,8 @@ jobs:
       - run: pnpm check:deploy-tests
 
   check-contracts:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Local runtime contracts
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -169,7 +172,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       # Native namespaces, SQLite storage, workflows and capability isolation, all local.
@@ -497,6 +499,8 @@ jobs:
   # from the packs and built with `upwind build`, and the command run from that copy — the stack's
   # Workers the ones it ships, not bundled from this repository's sources.
   preview:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -511,7 +515,6 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
       # Before packing, as the deploy workflow's build: the adapter's `exports` name its `dist/`.
       - run: pnpm build
@@ -557,6 +560,8 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -662,6 +667,8 @@ jobs:
   # The Cache Components example, on the released packages its lockfile names: built, served in
   # `workerd`, and asked by its own `verify.mjs` whether its cache holds and is invalidated.
   cache-components-example:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -695,6 +702,8 @@ jobs:
           node verify.mjs || { cat "$RUNNER_TEMP/preview.log"; exit 1; }
 
   audit:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
