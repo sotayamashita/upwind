@@ -116,7 +116,11 @@ jobs:
       # Keep the same typed config in each process, including imported types from other packages.
       - name: Lint compiler and runtime
         if: ${{ matrix.group == 'compiler-runtime' }}
-        run: pnpm exec eslint packages/adapter packages/runtime --max-warnings 0 --concurrency 3
+        run: |
+          xargs -P 2 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
+          packages/adapter --concurrency 2
+          packages/runtime
+          EOF
         env:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint cache, local validation and core
