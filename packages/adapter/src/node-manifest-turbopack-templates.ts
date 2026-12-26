@@ -41,7 +41,7 @@ import {
 } from './node-manifest-template-exports.ts';
 import {
   currentTemplateHelperImport,
-  nodeManifestTemplateHelperToken,
+  nodeManifestTemplateHelperTokens,
 } from './node-manifest-template-helper-tokens.ts';
 import type { NodeManifestTemplateHelperOwner } from './node-manifest-template-helpers.ts';
 import * as templateMembers from './node-manifest-template-members.ts';
@@ -289,20 +289,6 @@ function namespaceToken(node: Node, context: Context): string | undefined {
   return undefined;
 }
 function importToken(node: Node, context: Context): string | undefined {
-  const helper =
-    context.input.route.kind === 'pages'
-      ? nodeManifestTemplateHelperToken(node, {
-          program: context.program,
-          visits: context.visits,
-          imports: context.input.imports,
-          templateFile: context.template.file,
-          nextRoot: context.template.root,
-          expected: context.expected,
-          owner: context.input.helperOwner,
-          projection: context.input.projection,
-        })
-      : undefined;
-  if (helper !== undefined) return helper;
   const namespace = namespaceToken(node, context);
   if (namespace !== undefined) return namespace;
   if (
@@ -445,12 +431,25 @@ function view(
       ? projectedTemplateExports(context.program)
       : swcTemplateExports(context.program);
   const body = withoutStrict(exports.body);
+  const helper =
+    context.input.route.kind === 'pages'
+      ? nodeManifestTemplateHelperTokens({
+          program: context.program,
+          visits: context.visits,
+          imports: context.input.imports,
+          templateFile: context.template.file,
+          nextRoot: context.template.root,
+          expected: context.expected,
+          owner: context.input.helperOwner,
+          projection: context.input.projection,
+        })
+      : undefined;
   const alpha = new NodeManifestAlpha({
     original: context.program,
     body: context.template.esm
       ? nodeManifestTemplateDeclarationView({ original: context.program, body })
       : body,
-    importToken: (node) => importToken(node, context),
+    importToken: (node) => helper?.(node) ?? importToken(node, context),
     memberName: templateMembers.nodeManifestTemplateMemberName,
   });
   return { alpha, exports };

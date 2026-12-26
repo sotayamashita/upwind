@@ -132,9 +132,15 @@ function semantic(
   });
 }
 
-function member(node: Node, input: TokenInput): NodeManifestTemplateHelperMember | undefined {
+interface Inspection extends TokenInput {
+  readonly members: Map<Node, NodeManifestTemplateHelperMember>;
+}
+
+function member(node: Node, input: Inspection): NodeManifestTemplateHelperMember | undefined {
   if (node.type !== 'MemberExpression' || node['optional'] === true || !identifier(node['object']))
     return undefined;
+  const previous = input.members.get(node);
+  if (previous !== undefined) return previous;
   const key = nodeManifestTemplateMemberKey(node);
   const known = namespace(node['object'], input);
   if (
@@ -147,10 +153,12 @@ function member(node: Node, input: TokenInput): NodeManifestTemplateHelperMember
     )
   )
     return undefined;
-  return semantic(known, key, input);
+  const role = semantic(known, key, input);
+  if (role !== undefined) input.members.set(node, role);
+  return role;
 }
 
-function namespaceModule(known: Namespace, input: TokenInput): string | undefined {
+function namespaceModule(known: Namespace, input: Inspection): string | undefined {
   const modules = new Set<string>();
   for (const visit of input.visits.values()) {
     const node = visit.node;
@@ -170,7 +178,15 @@ function namespaceModule(known: Namespace, input: TokenInput): string | undefine
 }
 
 /** Inspection tokens keep real imports and declarations; only certified static members normalize. */
-export function nodeManifestTemplateHelperToken(node: Node, input: TokenInput): string | undefined {
+export function nodeManifestTemplateHelperTokens(
+  input: TokenInput,
+): (node: Node) => string | undefined {
+  // Namespace inspection and normalization visit the same member. Never share results across views or awaits.
+  const inspection: Inspection = { ...input, members: new Map() };
+  return (node) => helperToken(node, inspection);
+}
+
+function helperToken(node: Node, input: Inspection): string | undefined {
   const role = member(node, input);
   if (role !== undefined) return `next-helper:${role.module}#${role.name}`;
   const descriptor = imported(node, input);

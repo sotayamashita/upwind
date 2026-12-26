@@ -242,6 +242,11 @@ describe('opaque selected Pages helper imports', () => {
     );
 
     const fresh = await fixture();
+
+    await expect(assertNodeManifestTurbopackTemplateConsumer(fresh.input)).resolves.toMatchObject({
+      kind: 'pages',
+    });
+
     fresh.target.imports.push({ specifier: 'extra', target: 'unknown' });
 
     await expect(assertNodeManifestTurbopackTemplateConsumer(fresh.input)).rejects.toThrow(
