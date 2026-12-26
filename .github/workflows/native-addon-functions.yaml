@@ -80,29 +80,15 @@ jobs:
       - name: Verify failure diagnostic filesystem boundaries
         if: env.RELEASE_INDEPENDENT == 'true'
         run: pnpm exec vitest run --project adapter packages/adapter/test/native-next-diagnostics.test.ts
-      - name: Verify the fixed Node dependency evaluation guard
+      - name: Verify Node dependency guards, Turbopack selection and original export closures
         if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-jwt-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed Node fast-jwt evaluation guard (Next.js 16.4.4 to 16.5.3)
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-fast-jwt-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed WebSocket optional dependency guard
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-ws-guard-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify the fixed Turbopack selector specialization
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-turbopack-selector-integration.test.ts
-        env:
-          UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify complete original Node export closures
-        if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/node-raw-closure-integration.test.ts
+        run: >-
+          pnpm exec vitest run --project adapter
+          packages/adapter/test/node-jwt-guard-integration.test.ts
+          packages/adapter/test/node-fast-jwt-guard-integration.test.ts
+          packages/adapter/test/node-ws-guard-integration.test.ts
+          packages/adapter/test/node-turbopack-selector-integration.test.ts
+          packages/adapter/test/node-raw-closure-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
       - name: Check out the fixed Next.js ${{ matrix.next }} native fixtures
