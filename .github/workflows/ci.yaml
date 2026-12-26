@@ -461,7 +461,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        include:
+          - { shard: 1, partition: '1/4' }
+          - { shard: 2, partition: '2/4' }
+          # Split 3/4 into its two eighths so the slow stream has a runner to itself.
+          - { shard: 3, partition: '7/8' }
+          - { shard: 4, partition: '4/4' }
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -483,9 +488,11 @@ jobs:
         if: ${{ matrix.shard == 1 }}
         working-directory: fixtures/next-local
       # Each shard keeps the entire deployment and every check within its assigned entries.
-      - run: pnpm local:check --dir fixtures/next-local --shard "$SHARD_INDEX/4"
+      - run: pnpm local:check --dir fixtures/next-local --shard "$PARTITION"
         env:
-          SHARD_INDEX: ${{ matrix.shard }}
+          PARTITION: ${{ matrix.partition }}
+      - if: matrix.shard == 4
+        run: pnpm local:check --dir fixtures/next-local --shard 3/8
 
   local-check:
     name: local stack (next-local)
