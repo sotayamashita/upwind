@@ -218,7 +218,14 @@ jobs:
       - run: pnpm build
       # Vitest starts projects alphabetically, leaving the long local stack suite late in a mixed shard.
       - if: matrix.shard == 4
-        run: pnpm test --project local
+        # The middleware tests share a mutable server. Give each complementary group its own process.
+        run: |
+          parts="a page's parts"
+          xargs -P 3 -L 1 pnpm test <<EOF
+          --project local --exclude test/check.test.ts --maxWorkers 2
+          packages/local/test/check.test.ts -t "$parts"
+          packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
+          EOF
       - if: matrix.shard != 4
         run: pnpm test --project '!local' --shard="$SHARD_INDEX/3"
         env:
