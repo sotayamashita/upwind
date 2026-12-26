@@ -30,7 +30,11 @@ env:
   UPWIND_TELEMETRY_DISABLED: '1'
 
 jobs:
-  workerd:
+  go:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [routes, proxy]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -50,16 +54,32 @@ jobs:
           go-version: '1.27.4'
           cache: false
       - run: pnpm install --frozen-lockfile
-      - run: go test ./packages/adapter/src/go-routes/...
+      - if: matrix.suite == 'proxy'
+        run: go test ./packages/adapter/src/go-routes/...
         env:
           GO111MODULE: 'off'
-      - run: go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./packages/adapter/src/go-http
+      - if: matrix.suite == 'proxy'
+        run: go test -exec "$(go env GOROOT)/lib/wasm/go_js_wasm_exec" ./packages/adapter/src/go-http
         env:
           GO111MODULE: 'off'
           GOOS: js
           GOARCH: wasm
       - run: pnpm --filter @stayingupwind/adapter build
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
-      - run: pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
-      - run: pnpm check:matrix --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+      - if: matrix.suite == 'routes'
+        run: |
+          pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
+          pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
+      - if: matrix.suite == 'proxy'
+        run: |
+          pnpm check:matrix --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
+          pnpm check:matrix --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+
+  workerd:
+    needs: go
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require both Go suites
+        run: test '${{ needs.go.result }}' = success
