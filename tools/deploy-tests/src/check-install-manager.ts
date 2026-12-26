@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { writeApplication } from './check-application.ts';
 import { checkLifecycle } from './check-lifecycle.ts';
-import { fakeHost } from './fake-host.ts';
+import { fakeHost, type FakeHost } from './fake-host.ts';
 import { acceptsNpmConfig, acceptsNpmWorkspace, npmInstallArguments } from './install-policy.ts';
 
 // The upstream js-yaml serialization, kept as input rather than produced by the policy under test.
@@ -281,7 +281,7 @@ function checkInterrupted(result: ScenarioResult, holds: Check): void {
 
 function checkSuccess(
   result: ScenarioResult,
-  hostPort: number,
+  host: FakeHost,
   hostedModule: string,
   holds: Check,
 ): void {
@@ -303,7 +303,9 @@ function checkSuccess(
   holds(
     `${scenario.name}: build still uses pnpm and stdout stays the URL`,
     calls.some((call) => call.command === 'pnpm' && call.args.includes('run')) &&
-      output?.stdout.trim() === `http://127.0.0.1:${String(hostPort)}`,
+      host.ownPort !== undefined &&
+      host.probedOn() === host.ownPort &&
+      output?.stdout.trim() === `http://127.0.0.1:${String(host.ownPort)}`,
   );
   const hosted = scenario.cache === 'hosted';
   const cacheHost = hosted ? hostedModule : null;
@@ -434,7 +436,7 @@ export async function installManagerScenarios(input: {
       JSON.stringify({ ...scenario, config: scenario.config ?? DEFAULT_CONFIG }),
     );
     const bin = commandStubs(dir, pnpm);
-    const host = await fakeHost(input.deploymentId);
+    const host = await fakeHost(input.deploymentId, 'moves', 'at once');
     let failure: unknown;
     let output: { stdout: string; stderr: string } | undefined;
     try {
@@ -463,7 +465,7 @@ export async function installManagerScenarios(input: {
       if (scenario.fails === true) {
         checkFailure(result, host.registered(), input.holds);
       } else {
-        checkSuccess(result, host.port, hostedModule, input.holds);
+        checkSuccess(result, host, hostedModule, input.holds);
       }
       input.holds(
         `${scenario.name}: config probe output stays private`,

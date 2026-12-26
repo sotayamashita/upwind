@@ -144,13 +144,9 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   deploy-hook-contracts:
-    name: Deploy hook contracts (${{ matrix.group }})
+    name: Deploy hook contracts
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        group: [host, environment, lifecycle-workspace, install-manager]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -159,12 +155,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Each runner owns its fixtures, fake hosts and deployment-claim directory.
-      - run: pnpm check:deploy-tests --group "$CONTRACT_GROUP"
-        env:
-          CONTRACT_GROUP: ${{ matrix.group }}
+      - run: pnpm check:deploy-tests
 
   check-contracts:
     name: Local runtime contracts

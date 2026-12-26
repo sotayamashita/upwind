@@ -75,7 +75,7 @@ export async function lifecycleScenarios(input: {
     '#!/bin/sh\n[ "$1" = build ] || exit 1\nexec node build.mjs\n',
     { mode: 0o755 },
   );
-  const host = await fakeHost(input.deploymentId);
+  const host = await fakeHost(input.deploymentId, 'moves', 'at once');
   try {
     await input.deploy(dir, {
       ...input.env,

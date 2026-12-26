@@ -1,4 +1,3 @@
-/** Independent hook checks, run on separate CI runners with their own fixtures and hosts. */
 export const CHECK_GROUPS = [
   'host',
   'environment',

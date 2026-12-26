@@ -324,7 +324,7 @@ async function suiteEnvScenario(
     return;
   }
   stackSizeScenario(env, holds);
-  const host = await fakeHost(deploymentId);
+  const host = await fakeHost(deploymentId, 'moves', 'at once');
   try {
     await bounded(DEPLOY_HOOK, appDir, {
       ...env,
@@ -360,7 +360,7 @@ async function suiteEnvScenario(
   }
   // And as Next.js's harness starts the hook — from its own process, which names no pid — read off
   // the hook's parent.
-  const parent = await fakeHost(deploymentId);
+  const parent = await fakeHost(deploymentId, 'moves', 'at once');
   const harness = path.join(path.dirname(appDir), 'harness.mjs');
   writeFileSync(harness, HARNESS);
   try {
