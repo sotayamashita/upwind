@@ -450,7 +450,7 @@ jobs:
   # prerendered. The fixture is not a workspace package (as `tools/next-matrix` explains), so npm
   # installs it apart, with the Next.js it pins.
   local-check-shards:
-    name: local stack shard (${{ matrix.shard }}/4)
+    name: local stack shard (${{ matrix.shard }}/2)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -458,12 +458,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { shard: 1, partition: '1/4' }
-          - { shard: 2, partition: '2/4' }
-          # Split 3/4 into its two eighths so the slow stream has a runner to itself.
-          - { shard: 3, partition: '7/8' }
-          - { shard: 4, partition: '4/4' }
+        shard: [1, 2]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -484,12 +479,14 @@ jobs:
       - run: node probe.mts
         if: ${{ matrix.shard == 1 }}
         working-directory: fixtures/next-local
-      # Each shard keeps the entire deployment and every check within its assigned entries.
-      - run: pnpm local:check --dir fixtures/next-local --shard "$PARTITION"
-        env:
-          PARTITION: ${{ matrix.partition }}
-      - if: matrix.shard == 4
-        run: pnpm local:check --dir fixtures/next-local --shard 3/8
+      # Each process starts its own stack from the read-only build. The streaming route in 7/8
+      # needs a runner to itself. Together 3/8 and 7/8 cover exactly the third quarter.
+      - if: matrix.shard == 1
+        run: |
+          printf '%s\n' 1/4 2/4 4/4 3/8 |
+            xargs -P 3 -n 1 pnpm local:check --dir fixtures/next-local --shard
+      - if: matrix.shard == 2
+        run: pnpm local:check --dir fixtures/next-local --shard 7/8
 
   local-check:
     name: local stack (next-local)
