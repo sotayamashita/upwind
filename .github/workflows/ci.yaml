@@ -212,11 +212,11 @@ jobs:
       - run: pnpm build
       # Group by measured project time. The complementary selection includes new projects and runtime:workers.
       - if: matrix.shard == 1
-        run: pnpm test --project adapter
+        run: pnpm test --project adapter --project cache
       - if: matrix.shard == 2
-        run: pnpm test --project runtime --project upwind
+        run: pnpm test --project runtime --project upwind --project core
       - if: matrix.shard == 3
-        run: pnpm test --project '!local' --project '!adapter' --project '!runtime' --project '!upwind'
+        run: pnpm test --project '!local' --project '!adapter' --project '!runtime' --project '!upwind' --project '!cache' --project '!core'
       - if: matrix.shard == 4
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
