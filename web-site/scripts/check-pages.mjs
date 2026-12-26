@@ -60,7 +60,7 @@ function standInClipboard() {
 }
 
 let failed = 0;
-async function check(name, action) {
+async function runCase(name, action) {
   try {
     await action();
     console.log(`ok    ${name}`);
@@ -75,6 +75,13 @@ async function run(origin) {
   const browser = await chromium.launch(
     executablePath === undefined ? { channel: 'chrome' } : { executablePath },
   );
+
+  const active = new Set();
+  async function check(name, action) {
+    if (active.size >= 3) await Promise.race(active);
+    const task = runCase(name, action).finally(() => active.delete(task));
+    active.add(task);
+  }
 
   /** A page of the site at a width, with the stand-in clipboard, handed to `action`. */
   async function on(url, width, action, { height = 1000, css } = {}) {
@@ -911,6 +918,7 @@ async function run(origin) {
       }),
     );
   } finally {
+    await Promise.all(active);
     await browser.close();
   }
 }
