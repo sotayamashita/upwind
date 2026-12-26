@@ -86,6 +86,34 @@ export function visitTree(program: Node): Visit[] {
   return visits;
 }
 
+interface ParsedSource {
+  readonly code: string;
+  readonly program: Node;
+  readonly all: readonly Visit[];
+  readonly parents: ReadonlyMap<Node, Visit>;
+}
+
+// Each inspector owns its mutable AST and scopes. No proof or projection is cached.
+export function privateSourceTraversal() {
+  const cache = new WeakMap<{ readonly code: string }, ParsedSource>();
+  return (source: { readonly code: string }): ParsedSource | undefined => {
+    const { code } = source;
+    const cached = cache.get(source);
+    if (cached?.code === code) return cached;
+    const program: unknown = parseAst(code);
+    if (!isNode(program)) return undefined;
+    const all = visitTree(program);
+    const parsed = {
+      code,
+      program,
+      all,
+      parents: new Map(all.map((visit) => [visit.node, visit])),
+    };
+    cache.set(source, parsed);
+    return parsed;
+  };
+}
+
 export function declaration(
   name: string,
   scopes: readonly Scope[],

@@ -11,7 +11,7 @@ import {
   propertyName,
   reference,
   stringOf,
-  visitTree,
+  privateSourceTraversal,
   type Visit,
 } from './node-manifest-consumer-ast.ts';
 import { inspectExportBindings } from './node-manifest-export-probe.ts';
@@ -93,6 +93,8 @@ function strict(statement: unknown): boolean {
     (expression['raw'] === '"use strict"' || expression['raw'] === "'use strict'")
   );
 }
+const parseOriginal = privateSourceTraversal();
+
 function originalOf(input: NodeManifestHoistInput): Original {
   const projection = input.factory.projection;
   const checked = projectNodeManifestTurbopackFactory(
@@ -101,9 +103,9 @@ function originalOf(input: NodeManifestHoistInput): Original {
     projection.mode,
   );
   if (JSON.stringify(checked) !== JSON.stringify(projection)) refuse('projection binding');
-  const parsed: unknown = parseAst(projection.original.code);
-  if (!isNode(parsed)) return refuse('original parser');
-  const all = visitTree(parsed);
+  const parsed = parseOriginal(projection.original);
+  if (parsed === undefined) return refuse('original parser');
+  const { program, all, parents } = parsed;
   const found = all.find(
     ({ node }) => node.start === checked.factory.start && node.end === checked.factory.end,
   );
@@ -115,12 +117,12 @@ function originalOf(input: NodeManifestHoistInput): Original {
     return refuse('original factory');
   if (!checked.factory.ids.includes(checked.moduleId)) refuse('unregistered selected helper');
   return {
-    program: parsed,
+    program,
     factory,
     body,
     context: context.name,
     scope,
-    parents: new Map(all.map((visit) => [visit.node, visit])),
+    parents,
     visits: all.filter(({ node }) => node.start >= factory.start && node.end <= factory.end),
   };
 }

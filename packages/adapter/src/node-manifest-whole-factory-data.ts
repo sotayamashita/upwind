@@ -92,14 +92,28 @@ function boundedProgram(code: string): Node {
   }
   return parsed;
 }
+function parseOriginal(code: string, sha256: string) {
+  const source = Object.freeze({ code, sha256 });
+  const program = boundedProgram(code);
+  const all = visitTree(program);
+  return { source, program, all, parents: new Map(all.map((visit) => [visit.node, visit])) };
+}
+const originals = new WeakMap<
+  NodeManifestTurbopackProjection['original'],
+  ReturnType<typeof parseOriginal>
+>();
+
 function checkedProgram(projection: NodeManifestTurbopackProjection) {
-  const source = Object.freeze({
-    code: projection.original.code,
-    sha256: projection.original.sha256,
-  });
-  if (Buffer.byteLength(source.code) > MAX_SOURCE_BYTES || digest(source.code) !== source.sha256)
+  const { original } = projection;
+  const { code, sha256 } = original;
+  if (Buffer.byteLength(code) > MAX_SOURCE_BYTES || digest(code) !== sha256)
     refuse('original source identity or bounds');
-  const program = boundedProgram(source.code);
+  let parsed = originals.get(original);
+  if (parsed?.source.code !== code) {
+    parsed = parseOriginal(code, sha256);
+    originals.set(original, parsed);
+  }
+  const { source } = parsed;
   const factories = nodeManifestTurbopackFactories(source);
   if (factories.length > MAX_FACTORIES) refuse('factory count bounds');
   const factory = factories.find(
@@ -115,7 +129,7 @@ function checkedProgram(projection: NodeManifestTurbopackProjection) {
   if (!['dependencies', 'strict'].includes(projection.mode)) refuse('projection mode');
   const fresh = projectNodeManifestTurbopackFactory(source, projection.moduleId, projection.mode);
   if (JSON.stringify(fresh) !== JSON.stringify(projection)) refuse('fresh projection agreement');
-  return { program, fresh };
+  return { parsed, fresh };
 }
 function directives(node: Node): readonly DirectiveData[] {
   const body = node.type === 'Program' ? node : node['body'];
@@ -259,8 +273,8 @@ class WholeFactoryPorts {
 export function nodeManifestWholeFactoryData(
   projection: NodeManifestTurbopackProjection,
 ): NodeManifestWholeFactoryData {
-  const { program, fresh } = checkedProgram(projection);
-  const all = visitTree(program);
+  const { parsed, fresh } = checkedProgram(projection);
+  const { program, all, parents } = parsed;
   const found = all.find(
     ({ node }) => node.start === fresh.factory.start && node.end === fresh.factory.end,
   );
@@ -270,7 +284,7 @@ export function nodeManifestWholeFactoryData(
     ({ node }) => node.start >= found.node.start && node.end <= found.node.end,
   );
   const ports = new WholeFactoryPorts(found.node, scope, fresh, visits);
-  const strict = strictContext(found.node, new Map(all.map((visit) => [visit.node, visit])));
+  const strict = strictContext(found.node, parents);
   const selectedOrdinal = fresh.factory.ids.indexOf(fresh.moduleId);
   if (selectedOrdinal === -1) return refuse('selected module identity');
   const alpha = new NodeManifestAlpha({

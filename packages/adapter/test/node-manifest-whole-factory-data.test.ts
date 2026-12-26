@@ -320,9 +320,21 @@ describe('whole original Turbopack factory DATA', () => {
     ['import ledger', (value: NodeManifestTurbopackProjection) => ({ ...value, imports: [] })],
   ])('recomputes and rejects stale %s', (_name, change) => {
     const original = projection(chunk('ctx.i(7);'));
+    nodeManifestWholeFactoryData(original);
     const stale = change(original);
 
     expect(() => nodeManifestWholeFactoryData(stale)).toThrow('Unproved');
+  });
+
+  it('reparses changed bytes even when the source object and factory range stay the same', () => {
+    const original = source(chunk('ctx.v(1);'));
+    const first = projectNodeManifestTurbopackFactory(original, 1, 'dependencies');
+    const before = nodeManifestWholeFactoryData(first);
+    Object.assign(original, source(chunk('ctx.v(2);')));
+    const second = projectNodeManifestTurbopackFactory(original, 1, 'dependencies');
+
+    expect(nodeManifestWholeFactoryData(second).canonical).not.toBe(before.canonical);
+    expect(nodeManifestWholeFactoryData(second)).toStrictEqual(data('ctx.v(2);'));
   });
 
   it('applies source, AST-depth and registration-vector bounds before fresh projection', () => {
