@@ -34,9 +34,10 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Queue short jobs after the lock check so long shards can start first, even when the lock check fails.
+  # Give long jobs first access to runners, then medium checks after the lockfile and short
+  # checks after hook contracts. A failed predecessor must not suppress independent checks.
   containers:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     name: Native Container startup
     runs-on: ubuntu-latest
@@ -306,7 +307,7 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   twoslash:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -357,7 +358,7 @@ jobs:
           retention-days: 14
 
   large-prerender:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -532,7 +533,7 @@ jobs:
   # Node.js's, asked, its markers read back by the logs hook, and its server stopped by the cleanup hook.
   # What the nightly suite runs on, checked on every pull request without Next.js's own checkout.
   deploy-tests-local:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     name: deploy-tests hooks (${{ matrix.target }})
     runs-on: ubuntu-latest
@@ -566,6 +567,8 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -573,9 +576,8 @@ jobs:
       contents: read
     strategy:
       fail-fast: false
-      max-parallel: 2
       matrix:
-        adapter: [opennext, upwind, vinext]
+        adapter: [upwind, opennext, vinext]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       ACCOUNT_JOB: ${{ github.workspace }}/tools/deploy-tests/scripts/account-job.sh
@@ -672,7 +674,7 @@ jobs:
   # The Cache Components example, on the released packages its lockfile names: built, served in
   # `workerd`, and asked by its own `verify.mjs` whether its cache holds and is invalidated.
   cache-components-example:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -707,7 +709,7 @@ jobs:
           node verify.mjs || { cat "$RUNNER_TEMP/preview.log"; exit 1; }
 
   audit:
-    needs: actions-lockfile
+    needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
