@@ -57,7 +57,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: matrix.suite == 'routes'
         run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
-      - if: matrix.suite == 'proxy'
+      - if: matrix.suite == 'routes'
         run: go test ./packages/adapter/src/go-routes/...
         env:
           GO111MODULE: 'off'
