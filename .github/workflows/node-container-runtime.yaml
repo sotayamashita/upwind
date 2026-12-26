@@ -32,18 +32,17 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - run: pnpm --filter @stayingupwind/runtime... install --frozen-lockfile
       - name: Verify the Node runtime transport and lifetime
+        working-directory: packages/runtime
         run: >-
-          pnpm exec vitest run --project runtime
-          packages/runtime/test/external-rewrite-node.test.ts
-          packages/runtime/test/node-bindings.test.ts
-          packages/runtime/test/node-container-signals.test.ts
-          packages/runtime/test/node-container.test.ts
-          packages/runtime/test/node-fetch-response.test.ts
-          packages/runtime/test/node-http-bridge.test.ts
-          packages/runtime/test/node-http-headers.test.ts
-          packages/runtime/test/node-lifetime.test.ts
-          packages/runtime/test/node-oidc.test.ts
+          pnpm exec vitest run --config vitest.config.mts
+          test/external-rewrite-node.test.ts
+          test/node-bindings.test.ts
+          test/node-container-signals.test.ts
+          test/node-container.test.ts
+          test/node-fetch-response.test.ts
+          test/node-http-bridge.test.ts
+          test/node-http-headers.test.ts
+          test/node-lifetime.test.ts
+          test/node-oidc.test.ts
