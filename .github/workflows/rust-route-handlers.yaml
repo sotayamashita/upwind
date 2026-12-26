@@ -28,7 +28,11 @@ env:
   UPWIND_TELEMETRY_DISABLED: '1'
 
 jobs:
-  workerd:
+  rust:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [compiler, routes]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     env:
@@ -47,6 +51,7 @@ jobs:
           cache: pnpm
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
       - name: Cache Cargo packages
+        if: matrix.suite == 'compiler'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -66,22 +71,36 @@ jobs:
           tar -xzf sccache.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$cache/sccache"
           echo "RUSTC_WRAPPER=$HOME/.cargo/bin/sccache" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vitest run packages/adapter/test/rust-compiler*.test.ts
+      - if: matrix.suite == 'compiler'
+        run: pnpm exec vitest run packages/adapter/test/rust-compiler*.test.ts
         env:
           UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Build and test the Rust palette example
+        if: matrix.suite == 'compiler'
         working-directory: examples/next-rust
         run: |
           pnpm install --frozen-lockfile
           pnpm test
           pnpm build
           node tests/worker.mjs
+      - if: matrix.suite == 'compiler'
+        run: pnpm check:matrix --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-single
       - name: Build Rust route fixtures two at a time
+        if: matrix.suite == 'routes'
         run: |
           xargs -P 2 -L 1 pnpm check:matrix <<'EOF'
           --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-webpack
           --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes
-          --versions 16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-rust-routes-single
           EOF
       - run: sccache --show-stats
+
+  workerd:
+    needs: rust
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require both Rust suites
+        run: test '${{ needs.rust.result }}' = success
