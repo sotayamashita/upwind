@@ -438,7 +438,7 @@ jobs:
   # prerendered. The fixture is not a workspace package (as `tools/next-matrix` explains), so npm
   # installs it apart, with the Next.js it pins.
   local-check-shards:
-    name: local stack shard (${{ matrix.shard }}/8)
+    name: local stack shard (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -446,7 +446,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        include:
+          - { shard: 1, partition: '1/4' }
+          - { shard: 2, partition: '2/4' }
+          # Split 3/4 into its two eighths so the slow stream has a runner to itself.
+          - { shard: 3, partition: '7/8' }
+          - { shard: 4, partition: '4/4' }
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -457,8 +462,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stayingupwind/local... install --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - run: npm install --no-audit --no-fund
         working-directory: fixtures/next-local
@@ -469,9 +473,11 @@ jobs:
         if: ${{ matrix.shard == 1 }}
         working-directory: fixtures/next-local
       # Each shard keeps the entire deployment and every check within its assigned entries.
-      - run: pnpm local:check --dir fixtures/next-local --shard "$SHARD_INDEX/8"
+      - run: pnpm local:check --dir fixtures/next-local --shard "$PARTITION"
         env:
-          SHARD_INDEX: ${{ matrix.shard }}
+          PARTITION: ${{ matrix.partition }}
+      - if: matrix.shard == 4
+        run: pnpm local:check --dir fixtures/next-local --shard 3/8
 
   local-check:
     name: local stack (next-local)
@@ -516,6 +522,8 @@ jobs:
   # Node.js's, asked, its markers read back by the logs hook, and its server stopped by the cleanup hook.
   # What the nightly suite runs on, checked on every pull request without Next.js's own checkout.
   deploy-tests-local:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: deploy-tests hooks (${{ matrix.target }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -535,8 +543,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @upwind-tools/deploy-tests... --filter upwind... install --frozen-lockfile
       # `dist`, because that is the adapter the hook names, as a release hands it to a project.
       - run: pnpm --filter @stayingupwind/adapter build
       - run: pnpm check:deploy-tests-local --target "$TARGET"
