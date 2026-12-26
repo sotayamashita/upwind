@@ -10,7 +10,6 @@ import {
   propertyName,
   reference,
   stringOf,
-  visitTree,
   type Visit,
 } from './node-manifest-consumer-ast.ts';
 import { nodeManifestInspectionRefusal } from './node-manifest-inspection.ts';
@@ -64,6 +63,11 @@ function refuse(reason: string): never {
   );
 }
 
+export interface TurbopackTraversal {
+  readonly visits: readonly Visit[];
+  readonly parents: ReadonlyMap<Node, Visit>;
+}
+
 class FactoryProjection {
   private readonly source: NodeManifestTurbopackSource;
   private readonly factory: NodeManifestTurbopackFactory;
@@ -93,14 +97,14 @@ class FactoryProjection {
   constructor(
     source: NodeManifestTurbopackSource,
     factory: NodeManifestTurbopackFactory,
-    program: Node,
+    traversal: TurbopackTraversal,
     selection: ProjectionSelection,
   ) {
     this.source = source;
     this.mode = selection.mode;
     this.moduleId = selection.moduleId;
     this.factory = factory;
-    const all = visitTree(program);
+    const { visits: all, parents } = traversal;
     const found = all.find(({ node }) => {
       return (
         node.start === factory.start &&
@@ -118,7 +122,7 @@ class FactoryProjection {
     this.context = param.name;
     this.scope = scope;
     this.visits = all.filter(({ node }) => node.start >= body.start && node.end <= body.end);
-    this.parents = new Map(all.map((visit) => [visit.node, visit]));
+    this.parents = parents;
     this.cache = new TurbopackCacheInitializers(this.body, this.parents);
     if (scope.bindings.has(param.name)) refuse('mutated context parameter');
     if (
@@ -521,8 +525,8 @@ class FactoryProjection {
 export function projectTurbopackFactory(
   source: NodeManifestTurbopackSource,
   factory: NodeManifestTurbopackFactory,
-  program: Node,
+  traversal: TurbopackTraversal,
   selection: ProjectionSelection,
 ): NodeManifestTurbopackProjection {
-  return new FactoryProjection(source, factory, program, selection).project();
+  return new FactoryProjection(source, factory, traversal, selection).project();
 }
