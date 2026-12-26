@@ -178,10 +178,13 @@ jobs:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
-      # Native namespaces, SQLite storage, workflows and capability isolation, all local.
-      - run: pnpm check:durable-objects
-      - run: pnpm check:cloudflare-workflows
-      - run: pnpm check:ai
+      - name: Check local runtime contracts in separate temporary projects
+        run: |
+          printf '%s\n' check:durable-objects check:cloudflare-workflows check:ai |
+            xargs -P 3 -n 1 pnpm
+        env:
+          # Persistence checks reload the same modules in fresh Node processes.
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/runtime-bytecode
 
   # Preserve the existing check name and require success from every independent gate.
   check:
