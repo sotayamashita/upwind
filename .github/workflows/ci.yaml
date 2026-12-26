@@ -192,13 +192,13 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
-    name: Unit tests (${{ matrix.shard }}/8)
+    name: Unit tests (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,11 +207,20 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
       - run: pnpm install --frozen-lockfile
-      # Keep each project's environment and isolation; Vitest shards whole test files.
       - run: pnpm build
-      - run: pnpm test --shard="$SHARD_INDEX/8"
+      # Vitest starts projects alphabetically, leaving the long local stack suite late in a mixed shard.
+      - if: matrix.shard == 4
+        # The middleware tests share a mutable server. Give each complementary group its own process.
+        run: |
+          parts="a page's parts"
+          xargs -P 3 -L 1 pnpm test <<EOF
+          --project local --exclude test/check.test.ts --maxWorkers 2
+          packages/local/test/check.test.ts -t "$parts"
+          packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
+          EOF
+      - if: matrix.shard != 4
+        run: pnpm test --project '!local' --shard="$SHARD_INDEX/3"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
 
