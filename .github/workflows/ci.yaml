@@ -598,7 +598,7 @@ jobs:
           set -euo pipefail
           "$ACCOUNT_JOB" setup
           "$ACCOUNT_JOB" give . adapter
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @upwind-tools/deploy-tests... --filter ./packages/upwind... install --frozen-lockfile
       - name: Install it as the suite's user
         run: >-
           "$ACCOUNT_JOB" suite adapter
