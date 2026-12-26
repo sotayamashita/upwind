@@ -468,8 +468,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @stayingupwind/local... install --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - run: npm install --no-audit --no-fund
         working-directory: fixtures/next-local
@@ -546,8 +545,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @upwind-tools/deploy-tests... --filter upwind... install --frozen-lockfile
       # `dist`, because that is the adapter the hook names, as a release hands it to a project.
       - run: pnpm --filter @stayingupwind/adapter build
       - run: pnpm check:deploy-tests-local --target "$TARGET"
