@@ -156,8 +156,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check:deploy-tests
+      # The mock application resolves Next from the adapter's development dependencies.
+      - run: pnpm --filter @upwind-tools/deploy-tests... --filter @stayingupwind/adapter install --frozen-lockfile
+      - run: |
+          printf '%s\n' host environment lifecycle-workspace install-manager |
+            xargs -P 2 -n 1 pnpm check:deploy-tests --group
 
   check-contracts:
     needs: actions-lockfile
