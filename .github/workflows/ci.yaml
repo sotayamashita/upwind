@@ -122,12 +122,13 @@ jobs:
           NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint all remaining files
         if: ${{ matrix.group == 'remaining' }}
-        run: >-
-          pnpm lint --concurrency 2
-          --ignore-pattern 'packages/adapter/**'
-          --ignore-pattern 'packages/runtime/**'
-          --ignore-pattern 'packages/cache/**'
-          --ignore-pattern 'packages/local/**'
+        # Keep each TypeScript project in one process so workers don't all load its declarations.
+        run: |
+          xargs -P 3 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
+          packages/upwind packages/host
+          packages/edge tools/deploy-tests
+          . --ignore-pattern 'packages/{adapter,runtime,cache,local,upwind,host,edge}/**' --ignore-pattern 'tools/deploy-tests/**'
+          EOF
         env:
           NODE_OPTIONS: --max-old-space-size=8192
 
