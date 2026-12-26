@@ -27,9 +27,15 @@ export function listOf(node: Node, key: string): readonly unknown[] {
 }
 
 export function childrenOf(node: Node): unknown[] {
-  return Object.entries(node).flatMap(([key, child]) =>
-    key === 'type' || key === 'start' || key === 'end' || typeof child !== 'object' ? [] : [child],
-  );
+  const children: unknown[] = [];
+  for (const key in node) {
+    if (!Object.hasOwn(node, key)) continue;
+    const child = node[key];
+    if (key !== 'type' && key !== 'start' && key !== 'end' && typeof child === 'object') {
+      children.push(child);
+    }
+  }
+  return children;
 }
 
 /** The names a declaration's pattern binds: `b`, and those inside `{ b, c: [d] }`. */

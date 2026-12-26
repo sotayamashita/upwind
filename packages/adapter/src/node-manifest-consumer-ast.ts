@@ -59,16 +59,18 @@ function registerImports(program: Node, scope: Scope): void {
   }
 }
 
-function childrenOf(parent: Node, scopes: readonly Scope[]): Visit[] {
-  const children: Visit[] = [];
-  for (const [key, child] of Object.entries(parent)) {
-    if (key === 'start' || key === 'end') continue;
-    const values = Array.isArray(child) ? child : [child];
-    for (const node of values) {
-      if (isNode(node)) children.push({ node, parent, key, scopes });
+function appendChildren(parent: Node, scopes: readonly Scope[], pending: Visit[]): void {
+  for (const key in parent) {
+    if (key === 'start' || key === 'end' || !Object.hasOwn(parent, key)) continue;
+    const child = parent[key];
+    if (Array.isArray(child)) {
+      for (const node of child) {
+        if (isNode(node)) pending.push({ node, parent, key, scopes });
+      }
+    } else if (isNode(child)) {
+      pending.push({ node: child, parent, key, scopes });
     }
   }
-  return children;
 }
 
 export function visitTree(program: Node): Visit[] {
@@ -81,7 +83,7 @@ export function visitTree(program: Node): Visit[] {
     const scopes = opened === undefined ? visit.scopes : [...visit.scopes, opened];
     if (opened !== undefined && visit.node.type === 'Program') registerImports(visit.node, opened);
     visits.push({ ...visit, scopes });
-    pending.push(...childrenOf(visit.node, scopes));
+    appendChildren(visit.node, scopes, pending);
   }
   return visits;
 }
