@@ -115,10 +115,14 @@ async function run(origin) {
       }
       await page.evaluate(() => document.fonts.ready);
       // Until the page's script runs: the picker's choices are disabled before it does.
-      if (/^\/(?:ja|en)$/u.test(url)) {
+      if (url === '/' || /^\/(?:ja|en)$/u.test(url)) {
         await page.locator('#agents input:enabled').first().waitFor({ state: 'attached' });
       } else {
-        await page.waitForTimeout(400);
+        // The docs theme switch only reports the browser's scheme after hydration.
+        await page
+          .locator('header nav button[aria-pressed]')
+          .first()
+          .waitFor({ state: 'attached' });
       }
       await action(page, context);
       assert.deepEqual(errors, [], 'the page threw');
@@ -737,7 +741,10 @@ async function run(origin) {
               break;
             }
             // Past the transition of the colours, which is where the ring used to vanish.
-            await page.waitForTimeout(500);
+            await page.waitForFunction(
+              () =>
+                !document.getAnimations().some((animation) => animation instanceof CSSTransition),
+            );
             seen.push(
               await page.evaluate(() => {
                 const element = document.activeElement;
