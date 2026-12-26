@@ -446,7 +446,7 @@ jobs:
   # prerendered. The fixture is not a workspace package (as `tools/next-matrix` explains), so npm
   # installs it apart, with the Next.js it pins.
   local-check-shards:
-    name: local stack shard (${{ matrix.shard }}/8)
+    name: local stack shard (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -454,7 +454,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -477,7 +477,7 @@ jobs:
         if: ${{ matrix.shard == 1 }}
         working-directory: fixtures/next-local
       # Each shard keeps the entire deployment and every check within its assigned entries.
-      - run: pnpm local:check --dir fixtures/next-local --shard "$SHARD_INDEX/8"
+      - run: pnpm local:check --dir fixtures/next-local --shard "$SHARD_INDEX/4"
         env:
           SHARD_INDEX: ${{ matrix.shard }}
 
