@@ -51,33 +51,31 @@ jobs:
       - name: Build the adapter and its test prerequisites
         id: build
         run: |
-          if [[ "$RELEASE_INDEPENDENT" == true ]]; then
-            pnpm install --frozen-lockfile
-            pnpm build
-          else
-            # The adapter bundles the native cache worker, which reads deploy sources directly.
-            pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... --filter @stayingupwind/deploy... install --prod --frozen-lockfile
-            pnpm --filter @stayingupwind/adapter build
-          fi
+          # Only the current batch needs the development dependencies for the integration tests.
+          flags=()
+          if [[ "$RELEASE_INDEPENDENT" != true ]]; then flags+=(--prod); fi
+          # The adapter bundles the native cache worker, which reads deploy sources directly.
+          pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... --filter @stayingupwind/deploy... install --frozen-lockfile "${flags[@]}"
+          pnpm --filter @stayingupwind/adapter build
       - name: Create an isolated artifact mount
         run: sudo install -d -m 0777 /bundle
       - name: Compile, package and invoke a real native addon
         if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/native-container-integration.test.ts
+        run: pnpm --filter @stayingupwind/adapter exec vitest run --config vitest.config.mts test/native-container-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
       - name: Verify failure diagnostic filesystem boundaries
         if: env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project adapter packages/adapter/test/native-next-diagnostics.test.ts
+        run: pnpm --filter @stayingupwind/adapter exec vitest run --config vitest.config.mts test/native-next-diagnostics.test.ts
       - name: Verify Node dependency guards, Turbopack selection and original export closures
         if: env.RELEASE_INDEPENDENT == 'true'
         run: >-
-          pnpm exec vitest run --project adapter
-          packages/adapter/test/node-jwt-guard-integration.test.ts
-          packages/adapter/test/node-fast-jwt-guard-integration.test.ts
-          packages/adapter/test/node-ws-guard-integration.test.ts
-          packages/adapter/test/node-turbopack-selector-integration.test.ts
-          packages/adapter/test/node-raw-closure-integration.test.ts
+          pnpm --filter @stayingupwind/adapter exec vitest run --config vitest.config.mts
+          test/node-jwt-guard-integration.test.ts
+          test/node-fast-jwt-guard-integration.test.ts
+          test/node-ws-guard-integration.test.ts
+          test/node-turbopack-selector-integration.test.ts
+          test/node-raw-closure-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
       - name: Verify the official Pages and App Router fixtures
@@ -107,6 +105,6 @@ jobs:
           retention-days: 1
       - name: Verify the fixed Next require hook bootstrap
         if: always() && !cancelled() && steps.build.outcome == 'success' && env.RELEASE_INDEPENDENT == 'true'
-        run: pnpm exec vitest run --project runtime packages/runtime/test/node-next-hook-bootstrap-integration.test.ts
+        run: pnpm --filter @stayingupwind/runtime exec vitest run --config vitest.config.mts test/node-next-hook-bootstrap-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
