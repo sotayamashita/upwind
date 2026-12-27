@@ -78,10 +78,10 @@ jobs:
       # has run, so everything type-aware below has to come after it. `pnpm -r` builds in dependency
       # order, and only packages that write artifacts have a `build`.
       - run: pnpm build
-      # check-contracts already builds the same declarations. Keep its three projects out of this pass.
+      # check-contracts already builds the same declarations. Keep its projects out of this pass.
       - name: Check workspace types and independent repository checks
         run: |
-          pnpm -r --no-sort --filter '!./' --filter '!./packages/cache' --filter '!./packages/local' --filter '!./packages/upwind' typecheck &
+          pnpm -r --no-sort --filter '!./' --filter '!./packages/cache' --filter '!./packages/local' --filter '!./packages/upwind' --filter '!./tools/deploy-tests' typecheck &
           types=$!
           status=0
           xargs -P 2 -L 1 pnpm <<'EOF' || status=$?
@@ -202,7 +202,7 @@ jobs:
       - run: pnpm build
       - name: Typecheck and verify local runtime contracts
         run: |
-          pnpm -r --no-sort --filter ./packages/cache --filter ./packages/local --filter ./packages/upwind typecheck &
+          pnpm -r --no-sort --workspace-concurrency=3 --filter ./packages/cache --filter ./packages/local --filter ./packages/upwind --filter ./tools/deploy-tests typecheck &
           types=$!
           status=0
           printf '%s\n' check:durable-objects check:cloudflare-workflows check:ai |
