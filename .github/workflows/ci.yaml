@@ -284,7 +284,14 @@ jobs:
           test/check.test.ts -t "^(?![\s\S]*a page)"
           EOF
       - if: matrix.shard == 5
-        run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
+        run: |
+          # Keep Miniflare's synchronous database writes off disk without moving executable test fixtures to /dev/shm.
+          TMPDIR=/dev/shm pnpm test --project cache --maxWorkers 2 &
+          cache=$!
+          status=0
+          pnpm test --maxWorkers 3 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local' || status=$?
+          wait "$cache" || status=$?
+          exit "$status"
 
   integration:
     name: Build integrations (Node ${{ matrix.node }})
