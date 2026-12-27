@@ -502,16 +502,12 @@ jobs:
   # runtime cache and the prefetch Worker, and asked once for every document and file it
   # prerendered. The fixture is not a workspace package (as `tools/next-matrix` explains), so npm
   # installs it apart, with the Next.js it pins.
-  local-check-shards:
-    name: local stack shard (${{ matrix.shard }}/2)
+  local-check:
+    name: local stack (next-local)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 2]
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
@@ -522,37 +518,25 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: pnpm --filter @stayingupwind/local... install --frozen-lockfile
+      - name: Install the workspace and the independent fixture
+        run: |
+          (cd fixtures/next-local && npm install --no-audit --no-fund) &
+          fixture=$!
+          pnpm --filter @stayingupwind/local... install --frozen-lockfile
+          wait "$fixture"
       - run: pnpm --filter @stayingupwind/adapter build
-      - run: npm install --no-audit --no-fund
-        working-directory: fixtures/next-local
-      - run: npm run build:local
+      - id: build
+        run: npm run build:local
         working-directory: fixtures/next-local
       # What the check leaves unasked: what the fixture renders on request (its README).
       - run: node probe.mts
-        if: ${{ matrix.shard == 1 }}
         working-directory: fixtures/next-local
-      # Each process starts its own stack from the read-only build. The streaming route in 7/8
-      # needs a runner to itself. Together 3/8 and 7/8 cover exactly the third quarter.
-      - if: matrix.shard == 1
+      # Start the slow streaming route first. Each stack reads the same build, and 7/8
+      # and 3/8 together cover the third quarter.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          printf '%s\n' 1/4 2/4 4/4 3/8 |
-            xargs -P 3 -n 1 pnpm local:check --dir fixtures/next-local --shard
-      - if: matrix.shard == 2
-        run: pnpm local:check --dir fixtures/next-local --shard 7/8
-
-  local-check:
-    name: local stack (next-local)
-    if: ${{ !cancelled() }}
-    needs: [local-check-shards]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions: {}
-    steps:
-      - name: Require all local stack shards
-        env:
-          RESULTS: ${{ toJSON(needs) }}
-        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
+          printf '%s\n' 7/8 1/4 2/4 4/4 3/8 |
+            xargs -P 4 -n 1 pnpm local:check --dir fixtures/next-local --shard
 
   # `upwind preview` as it is installed: the packages packed, a copy of the deploy fixture installed
   # from the packs and built with `upwind build`, and the command run from that copy — the stack's
