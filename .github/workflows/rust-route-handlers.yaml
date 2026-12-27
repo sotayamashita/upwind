@@ -70,12 +70,17 @@ jobs:
       - name: Cache Cargo packages and compiler outputs
         if: matrix.suite == 'compiler'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
+        with: &rust-cache
           path: |
             ~/.cargo/registry/cache
             ~/.cargo/registry/index
             ~/.cache/sccache
           key: rust-compiler-${{ env.SCCACHE_VERSION }}-${{ runner.os }}-${{ runner.arch }}-${{ env.RUSTUP_TOOLCHAIN }}-${{ env.WASM_BINDGEN_VERSION }}-${{ hashFiles('**/Cargo.lock') }}
+      # Keep fixture-only jobs from winning the cache write without the compiler test dependencies.
+      - name: Restore shared compiler dependencies for fixtures
+        if: matrix.suite != 'compiler'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: *rust-cache
       - name: Install pinned Linux tools
         working-directory: ${{ runner.temp }}
         run: |
