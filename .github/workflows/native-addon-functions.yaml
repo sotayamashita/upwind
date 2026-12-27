@@ -19,38 +19,29 @@ env:
 
 jobs:
   native-function:
-    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.pair.first }}, ${{ matrix.pair.second }})
+    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.batch.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      # Admit both longer 16.5.3 jobs before the cap delays the final pair.
-      max-parallel: 6
       matrix:
-        # The two fixtures share /bundle, so run paired releases in sequence on each runner.
-        pair:
-          - first: '16.5.3'
-            first-commit: 975316f40fa35190800c810527eeeeba42f09310
-            second: '16.4.3'
-            second-commit: 29bbeab09981148ade186e8599ecdede15abc281
-          - first: '16.5.2'
-            first-commit: 48b4194cf6864e85853d656e8f0a12ad090726bc
-            second: '16.4.4'
-            second-commit: b175f52b05a5f6c6c39ca72565ea178542be323b
-          - first: '16.5.1'
-            first-commit: 22ab07987c4de8e903097dd651c3a8ee99816a2a
-            second: '16.4.5'
-            second-commit: 4e5335a00314be7fbb2aace5e9be56a88e64e5a8
-          - first: '16.5.0'
-            first-commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-            second: '16.4.6'
-            second-commit: 54b876b6b161b0ecda19562eb264bec637e60d6d
         node: [24.24.0, 26.15.1]
+        # The newest releases share a runner with the release-independent integration tests.
+        batch:
+          - name: current
+            releases: |-
+              16.5.3 975316f40fa35190800c810527eeeeba42f09310
+              16.5.2 48b4194cf6864e85853d656e8f0a12ad090726bc
+              16.5.1 22ab07987c4de8e903097dd651c3a8ee99816a2a
+          - name: previous
+            releases: |-
+              16.5.0 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+              16.4.6 54b876b6b161b0ecda19562eb264bec637e60d6d
+              16.4.5 4e5335a00314be7fbb2aace5e9be56a88e64e5a8
+              16.4.4 b175f52b05a5f6c6c39ca72565ea178542be323b
+              16.4.3 29bbeab09981148ade186e8599ecdede15abc281
     env:
-      # The official fixtures build with this release; the SDK's own tests pin theirs.
-      UPWIND_NATIVE_NEXT: ${{ matrix.pair.first }}
-      # Release-independent checks run once per Node.js version, in the newest release's leg.
-      RELEASE_INDEPENDENT: ${{ matrix.pair.first == '16.5.3' }}
+      RELEASE_INDEPENDENT: ${{ matrix.batch.name == 'current' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -89,40 +80,29 @@ jobs:
           packages/adapter/test/node-raw-closure-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Verify Next.js ${{ matrix.pair.first }} native fixtures
-        id: first
+      - name: Verify the official Pages and App Router fixtures
+        id: fixtures
         if: "!cancelled() && steps.build.outcome == 'success'"
         env:
-          UPWIND_NATIVE_NEXT: ${{ matrix.pair.first }}
-          NEXT_COMMIT: ${{ matrix.pair.first-commit }}
-        run: bash .github/scripts/verify-native-fixtures.sh
-      - name: Retain bounded public fixture JavaScript for Next.js ${{ matrix.pair.first }}
-        if: failure() && steps.first.outcome == 'failure'
+          RELEASES: ${{ matrix.batch.releases }}
+        run: |
+          # /bundle is exclusive. Finish the remaining releases even if a preceding one failed.
+          failed=0
+          while read -r version commit; do
+            echo "::group::Next.js $version"
+            UPWIND_NATIVE_NEXT="$version" NEXT_COMMIT="$commit" bash .github/scripts/verify-native-fixtures.sh </dev/null || failed=1
+            echo "::endgroup::"
+          done <<< "$RELEASES"
+          exit "$failed"
+      - name: Retain bounded public fixture JavaScript after failure
+        if: failure() && steps.fixtures.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-next-compiled-js-${{ matrix.node }}-next-${{ matrix.pair.first }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: native-next-compiled-js-${{ matrix.node }}-${{ matrix.batch.name }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
-            ${{ runner.temp }}/native-${{ matrix.pair.first }}/pages/upwind-native-next-diagnostics
-            ${{ runner.temp }}/native-${{ matrix.pair.first }}/diagnostic/upwind-native-next-diagnostics
-            ${{ runner.temp }}/native-${{ matrix.pair.first }}/app/upwind-native-next-diagnostics
-          if-no-files-found: warn
-          retention-days: 1
-      - name: Verify Next.js ${{ matrix.pair.second }} native fixtures
-        id: second
-        if: "!cancelled() && steps.build.outcome == 'success'"
-        env:
-          UPWIND_NATIVE_NEXT: ${{ matrix.pair.second }}
-          NEXT_COMMIT: ${{ matrix.pair.second-commit }}
-        run: bash .github/scripts/verify-native-fixtures.sh
-      - name: Retain bounded public fixture JavaScript for Next.js ${{ matrix.pair.second }}
-        if: failure() && steps.second.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-next-compiled-js-${{ matrix.node }}-next-${{ matrix.pair.second }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: |
-            ${{ runner.temp }}/native-${{ matrix.pair.second }}/pages/upwind-native-next-diagnostics
-            ${{ runner.temp }}/native-${{ matrix.pair.second }}/diagnostic/upwind-native-next-diagnostics
-            ${{ runner.temp }}/native-${{ matrix.pair.second }}/app/upwind-native-next-diagnostics
+            ${{ runner.temp }}/upwind-native-fixtures/*/pages/upwind-native-next-diagnostics
+            ${{ runner.temp }}/upwind-native-fixtures/*/diagnostic/upwind-native-next-diagnostics
+            ${{ runner.temp }}/upwind-native-fixtures/*/app/upwind-native-next-diagnostics
           if-no-files-found: warn
           retention-days: 1
       - name: Verify the fixed Next require hook bootstrap

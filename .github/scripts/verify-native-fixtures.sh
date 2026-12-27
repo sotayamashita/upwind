@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-root="$RUNNER_TEMP/native-$UPWIND_NATIVE_NEXT"
+root="$RUNNER_TEMP/upwind-native-fixtures/$UPWIND_NATIVE_NEXT"
 source_dir="$root/next"
 mkdir -p "$root/pages" "$root/app"
 git init --quiet "$source_dir"
