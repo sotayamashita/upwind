@@ -54,6 +54,7 @@ jobs:
     name: Relocated native deployment (Node ${{ matrix.node }})
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         node: [24.24.0, 26.15.1]
     runs-on: ubuntu-latest

@@ -245,6 +245,8 @@ jobs:
         run: pnpm test --project cache --project core --project host --project deploy-tests
 
   integration:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
