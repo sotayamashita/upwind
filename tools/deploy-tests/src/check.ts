@@ -323,7 +323,7 @@ async function suiteEnvScenario(
     );
     return;
   }
-  stackSizeScenario(env, holds);
+  await stackSizeScenario(env, holds);
   const host = await fakeHost(deploymentId, 'moves', 'at once');
   try {
     await bounded(DEPLOY_HOOK, appDir, {

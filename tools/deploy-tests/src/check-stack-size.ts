@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { once } from 'node:events';
 
 import { suiteVariablesOf } from './suite-env.ts';
 
@@ -37,10 +38,10 @@ function stackSizeTaken(
  * the stand-in harness without one, whatever this machine exports). Another value is, and so is
  * Next.js's own value over a harness that started with another, which Next.js never replaced.
  */
-export function stackSizeScenario(
+export async function stackSizeScenario(
   env: NodeJS.ProcessEnv,
   holds: (said: string, held: boolean) => void,
-): void {
+): Promise<void> {
   const pid = env['ADAPTER_TEST_HARNESS_PID'];
   holds(
     "the stack size Next.js gives the harness is not taken for the suite's",
@@ -50,14 +51,17 @@ export function stackSizeScenario(
     "a stack size a suite sets itself is the suite's",
     stackSizeTaken(pid, env, '16777216') === '16777216',
   );
-  const started = spawn(process.execPath, ['-e', 'setInterval(() => undefined, 1 << 30)'], {
-    env: { ...env, RUST_MIN_STACK: '4194304' },
-    stdio: 'ignore',
-  });
-  started.on('error', () => {
-    // A harness that did not start has no pid, and the assertion below fails on that.
-  });
+  const started = spawn(
+    process.execPath,
+    ['-e', 'setInterval(() => undefined, 1 << 30); process.disconnect()'],
+    {
+      env: { ...env, RUST_MIN_STACK: '4194304' },
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    },
+  );
   try {
+    // A pid can exist before /proc exposes the new environment. Let the child signal readiness.
+    await once(started, 'disconnect');
     holds(
       "and so is Next.js's value, over a harness that started with another",
       started.pid !== undefined &&
