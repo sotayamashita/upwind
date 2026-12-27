@@ -566,9 +566,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: pnpm install --frozen-lockfile
-      # Before packing, as the deploy workflow's build: the adapter's `exports` name its `dist/`.
-      - run: pnpm build
+      # The adapter and CLI rebuild their published outputs in prepack.
+      - run: pnpm --filter upwind... --filter @stayingupwind/adapter... --filter @stayingupwind/runtime... install --frozen-lockfile
       # Checked once, then served, asked and stopped.
       - run: pnpm check:preview --out "$RUNNER_TEMP/preview"
 
