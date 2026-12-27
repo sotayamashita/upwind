@@ -14,6 +14,8 @@ test "$(git -C "$source_dir" rev-parse HEAD)" = "$NEXT_COMMIT"
 
 pages="$source_dir/test/e2e/prerender-native-module"
 app="$source_dir/test/e2e/app-dir/turbopack-reports"
+RUNNER_TEMP="$root/app" node tools/native-addon-next-ci.mts "$app" &
+app_pid=$!
 failed=0
 if ! RUNNER_TEMP="$root/pages" node tools/native-addon-next-ci.mts "$pages"; then
   # A successful diagnostic must not hide the original error or skip the App Router check.
@@ -21,5 +23,5 @@ if ! RUNNER_TEMP="$root/pages" node tools/native-addon-next-ci.mts "$pages"; the
   mkdir "$root/diagnostic"
   RUNNER_TEMP="$root/diagnostic" node tools/native-addon-next-ci.mts "$pages" --server-minification=off || failed=1
 fi
-RUNNER_TEMP="$root/app" node tools/native-addon-next-ci.mts "$app" || failed=1
+wait "$app_pid" || failed=1
 exit "$failed"

@@ -9,12 +9,13 @@
  * toolchain/Python for node-gyp. Run after the SDK's normal build. This is not a hosted measurement.
  */
 import assert from 'node:assert/strict';
-import type { ChildProcess } from 'node:child_process';
+import { execFileSync, type ChildProcess } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import {
   lstat,
   mkdir,
   mkdtemp,
+  open,
   readFile,
   readdir,
   realpath,
@@ -339,6 +340,7 @@ async function finish(input: {
   readonly directory: string;
   readonly fixture: string;
   readonly runnerTemp: string;
+  readonly mounted: boolean;
   readonly failed: boolean;
   readonly validated: boolean;
 }): Promise<void> {
@@ -353,8 +355,10 @@ async function finish(input: {
       }
     }
     try {
-      // eslint-disable-next-line security/detect-possible-timing-attacks -- A local cleanup ownership marker, never a remotely observable authentication check.
-      if ((await readFile(path.join(BUNDLE_ROOT, OWNER_MARKER), 'utf8')) === TOKEN) {
+      if (
+        input.mounted &&
+        (await readFile(path.join(BUNDLE_ROOT, OWNER_MARKER), 'utf8')) === TOKEN
+      ) {
         const names = await readdir(BUNDLE_ROOT);
         for (const name of names)
           await rm(path.join(BUNDLE_ROOT, name), { recursive: true, force: true });
@@ -402,11 +406,9 @@ async function main(): Promise<void> {
   };
   const runnerTemp = process.env['RUNNER_TEMP'];
   assert.ok(runnerTemp !== undefined, 'Pass RUNNER_TEMP for the isolated control');
-  assert.ok(
-    (await lstat(BUNDLE_ROOT)).isDirectory() && (await readdir(BUNDLE_ROOT)).length === 0,
-    'CI must provide an empty writable /bundle',
-  );
-  await writeFile(path.join(BUNDLE_ROOT, OWNER_MARKER), TOKEN, { flag: 'wx' });
+  assert.ok((await lstat(BUNDLE_ROOT)).isDirectory());
+  await using mount = await open(BUNDLE_ROOT, 'r');
+  let mounted = false;
   const temporaryRoot = await realpath(runnerTemp);
   const directory = await mkdtemp(path.join(temporaryRoot, 'upwind-native-next-'));
   const fixtureDirectory = path.join(directory, 'fixture');
@@ -435,6 +437,17 @@ async function main(): Promise<void> {
     await processes.command(['exec', 'next', 'build'], fixtureDirectory, {
       env: { ...env, NODE_ENV: 'production' },
     });
+    // Linux keeps the flock on this open descriptor through cleanup. Both probes need /bundle and port 8080.
+    execFileSync('/usr/bin/flock', ['--timeout', '120', '3'], {
+      stdio: ['ignore', 'inherit', 'inherit', mount.fd],
+    });
+    assert.equal(
+      (await readdir(BUNDLE_ROOT)).length,
+      0,
+      'CI must provide an empty writable /bundle',
+    );
+    await writeFile(path.join(BUNDLE_ROOT, OWNER_MARKER), TOKEN, { flag: 'wx' });
+    mounted = true;
     const identity = await materializeNativeArtifact(fixtureDirectory, BUNDLE_ROOT, NODE_VERSION);
     paths = await smoke(identity, env, fixture);
     assert.ok(!processes.interrupted, 'The CI control was interrupted');
@@ -446,6 +459,7 @@ async function main(): Promise<void> {
       directory,
       fixture: fixtureDirectory,
       runnerTemp: temporaryRoot,
+      mounted,
       failed,
       validated,
     });
