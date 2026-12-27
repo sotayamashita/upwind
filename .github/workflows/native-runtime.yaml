@@ -32,41 +32,29 @@ jobs:
     name: Native transport (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
-      # Start the slower Windows legs first and leave two slots for long build jobs.
+      # Limit early contention with the longer fixture builds.
       max-parallel: 2
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: [24.24.0, 26.15.1]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 30 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
-      - run: pnpm --filter @stayingupwind/runtime... install --frozen-lockfile
+      - if: runner.os == 'Windows'
+        run: pnpm --filter @stayingupwind/runtime... install --frozen-lockfile
+      - if: runner.os == 'Linux'
+        id: linux-install
+        run: pnpm install --frozen-lockfile
       - name: Real Node HTTP transport and task lifetime
         run: pnpm exec vitest run --config vitest.config.mts test/native
         working-directory: packages/runtime
-
-  deployment:
-    name: Relocated native deployment (Node ${{ matrix.node }})
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        node: [24.24.0, 26.15.1]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    env:
-      NEXT_TELEMETRY_DISABLED: '1'
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ matrix.node }}
-      - run: pnpm install --frozen-lockfile
       - name: Build public packages and probe the Node-only artifact
+        if: ${{ !cancelled() && steps.linux-install.outcome == 'success' }}
         run: node packages/upwind/scripts/check-native.ts --out "$RUNNER_TEMP/native-runtime"
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
