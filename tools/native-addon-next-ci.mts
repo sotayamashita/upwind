@@ -213,7 +213,8 @@ async function prepare(
   const workspace = await readFile(path.join(directory, 'pnpm-workspace.yaml'), 'utf8');
   await writeFile(
     path.join(directory, 'pnpm-workspace.yaml'),
-    `${workspace}\nminimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - next\n  - '@next/*'\nverifyDepsBeforeRun: false\nstrictPeerDependencies: true\n`,
+    // Removing a sibling fixture's hard links changes ctime during the Pages source identity audit.
+    `${workspace}\npackageImportMethod: copy\nminimumReleaseAge: 1440\nminimumReleaseAgeExclude:\n  - next\n  - '@next/*'\nverifyDepsBeforeRun: false\nstrictPeerDependencies: true\n`,
   );
   if (serverMinification === 'off') await disableServerMinification(directory);
   assert.equal(
