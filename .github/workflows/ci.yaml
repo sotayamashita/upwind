@@ -240,7 +240,7 @@ jobs:
       - if: matrix.shard == 2
         run: pnpm test --project runtime --project upwind
       - if: matrix.shard == 3
-        run: pnpm test --project '!local' --project '!adapter' --project '!runtime' --project '!upwind' --project '!cache' --project '!core' --project '!host' --project '!deploy-tests' --project '!native-cache'
+        run: pnpm test --project edge
       - if: matrix.shard == 4
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
@@ -251,7 +251,7 @@ jobs:
           packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
           EOF
       - if: matrix.shard == 5
-        run: pnpm test --project cache --project core --project host --project deploy-tests
+        run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
 
   integration:
     needs: actions-lockfile
