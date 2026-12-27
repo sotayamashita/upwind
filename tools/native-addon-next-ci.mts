@@ -138,6 +138,8 @@ function environment(userConfig: string, globalConfig: string, adapter: string):
     CI: 'true',
     NEXT_TELEMETRY_DISABLED: '1',
     NEXT_ADAPTER_PATH: adapter,
+    // Parallel fixture installs can compile against a partially extracted node-gyp header cache.
+    npm_config_nodedir: path.dirname(path.dirname(process.execPath)),
     npm_config_userconfig: userConfig,
     npm_config_globalconfig: globalConfig,
     npm_config_registry: 'https://registry.npmjs.org',
