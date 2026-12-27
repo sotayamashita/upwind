@@ -34,7 +34,8 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Release shorter jobs in stages without suppressing independent checks when their predecessors fail.
+  # With all six workflows active, queue the seven test jobs after the lock check
+  # and the shorter checks after local contracts. A failed predecessor must not skip them.
   containers:
     needs: check-contracts
     if: ${{ !cancelled() }}
@@ -56,7 +57,7 @@ jobs:
           UPWIND_CONTAINER_INTEGRATION: '1'
 
   check-static:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: Typecheck and static checks
     runs-on: ubuntu-latest
@@ -166,7 +167,7 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   deploy-hook-contracts:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: Deploy hook contracts
     runs-on: ubuntu-latest
@@ -226,6 +227,8 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -294,6 +297,8 @@ jobs:
           exit "$status"
 
   integration:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -617,7 +622,7 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
