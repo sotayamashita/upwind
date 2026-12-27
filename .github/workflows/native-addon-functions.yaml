@@ -19,39 +19,36 @@ env:
 
 jobs:
   native-function:
-    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.next }})
+    name: Linux native Function artifact (${{ matrix.node }}, ${{ matrix.pair.first }}, ${{ matrix.pair.second }})
     runs-on: ubuntu-latest
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      # Leave room for PR checks while the native fixtures compile.
-      max-parallel: 8
       matrix:
-        # Admit both release-independent legs before the parallelism cap holds back later builds.
-        next: ['16.5.3', '16.5.2', '16.5.1', '16.5.0', '16.4.6', '16.4.5', '16.4.4', '16.4.3']
         node: [24.24.0, 26.15.1]
-        include:
-          - next: '16.4.3'
-            next-commit: 29bbeab09981148ade186e8599ecdede15abc281
-          - next: '16.4.4'
-            next-commit: b175f52b05a5f6c6c39ca72565ea178542be323b
-          - next: '16.4.5'
-            next-commit: 4e5335a00314be7fbb2aace5e9be56a88e64e5a8
-          - next: '16.4.6'
-            next-commit: 54b876b6b161b0ecda19562eb264bec637e60d6d
-          - next: '16.5.0'
-            next-commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
-          - next: '16.5.1'
-            next-commit: 22ab07987c4de8e903097dd651c3a8ee99816a2a
-          - next: '16.5.2'
-            next-commit: 48b4194cf6864e85853d656e8f0a12ad090726bc
-          - next: '16.5.3'
-            next-commit: 975316f40fa35190800c810527eeeeba42f09310
+        # The two fixtures share /bundle, so run paired releases in sequence on each runner.
+        pair:
+          - first: '16.5.3'
+            first-commit: 975316f40fa35190800c810527eeeeba42f09310
+            second: '16.4.3'
+            second-commit: 29bbeab09981148ade186e8599ecdede15abc281
+          - first: '16.5.2'
+            first-commit: 48b4194cf6864e85853d656e8f0a12ad090726bc
+            second: '16.4.4'
+            second-commit: b175f52b05a5f6c6c39ca72565ea178542be323b
+          - first: '16.5.1'
+            first-commit: 22ab07987c4de8e903097dd651c3a8ee99816a2a
+            second: '16.4.5'
+            second-commit: 4e5335a00314be7fbb2aace5e9be56a88e64e5a8
+          - first: '16.5.0'
+            first-commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
+            second: '16.4.6'
+            second-commit: 54b876b6b161b0ecda19562eb264bec637e60d6d
     env:
       # The official fixtures build with this release; the SDK's own tests pin theirs.
-      UPWIND_NATIVE_NEXT: ${{ matrix.next }}
+      UPWIND_NATIVE_NEXT: ${{ matrix.pair.first }}
       # Release-independent checks run once per Node.js version, in the newest release's leg.
-      RELEASE_INDEPENDENT: ${{ matrix.next == '16.5.3' }}
+      RELEASE_INDEPENDENT: ${{ matrix.pair.first == '16.5.3' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -90,65 +87,40 @@ jobs:
           packages/adapter/test/node-raw-closure-integration.test.ts
         env:
           UPWIND_NATIVE_FUNCTION_INTEGRATION: '1'
-      - name: Check out the fixed Next.js ${{ matrix.next }} native fixtures
-        shell: bash
+      - name: Verify Next.js ${{ matrix.pair.first }} native fixtures
+        id: first
+        if: "!cancelled() && steps.build.outcome == 'success'"
         env:
-          NEXT_COMMIT: ${{ matrix.next-commit }}
-        run: |
-          set -euo pipefail
-          fixture_source="$RUNNER_TEMP/upwind-official-native-next"
-          git init --quiet "$fixture_source"
-          git -C "$fixture_source" remote add origin https://github.com/vercel/next.js.git
-          git -C "$fixture_source" sparse-checkout init --no-cone
-          git -C "$fixture_source" sparse-checkout set --no-cone '/test/e2e/prerender-native-module/' '/test/e2e/app-dir/turbopack-reports/'
-          git -C "$fixture_source" fetch --no-tags --depth=1 --filter=blob:none origin "$NEXT_COMMIT"
-          git -C "$fixture_source" checkout --detach FETCH_HEAD
-          test "$(git -C "$fixture_source" rev-parse HEAD)" = "$NEXT_COMMIT"
-      - name: Build and invoke the official native fixture and fallback path
-        id: official_native
-        run: node tools/native-addon-next-ci.mts "$RUNNER_TEMP/upwind-official-native-next/test/e2e/prerender-native-module"
-      - name: Retain bounded public fixture JavaScript after failure
-        if: failure()
+          UPWIND_NATIVE_NEXT: ${{ matrix.pair.first }}
+          NEXT_COMMIT: ${{ matrix.pair.first-commit }}
+        run: bash .github/scripts/verify-native-fixtures.sh
+      - name: Retain bounded public fixture JavaScript for Next.js ${{ matrix.pair.first }}
+        if: failure() && steps.first.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-next-compiled-js-${{ matrix.node }}-next-${{ matrix.next }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/upwind-native-next-diagnostics
+          name: native-next-compiled-js-${{ matrix.node }}-next-${{ matrix.pair.first }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/native-${{ matrix.pair.first }}/pages/upwind-native-next-diagnostics
+            ${{ runner.temp }}/native-${{ matrix.pair.first }}/diagnostic/upwind-native-next-diagnostics
+            ${{ runner.temp }}/native-${{ matrix.pair.first }}/app/upwind-native-next-diagnostics
           if-no-files-found: warn
           retention-days: 1
-      - name: Diagnose the failed fixture with server minification disabled
-        id: official_native_diagnostic
-        if: failure() && !cancelled() && steps.official_native.outcome == 'failure'
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture_source="$RUNNER_TEMP/upwind-official-native-next/test/e2e/prerender-native-module"
-          diagnostic_root="$RUNNER_TEMP/upwind-native-next-server-minification-off"
-          mkdir "$diagnostic_root"
-          RUNNER_TEMP="$diagnostic_root" node tools/native-addon-next-ci.mts "$fixture_source" --server-minification=off
-      - name: Retain separate JavaScript after the diagnostic fails
-        if: failure() && steps.official_native_diagnostic.outcome == 'failure'
+      - name: Verify Next.js ${{ matrix.pair.second }} native fixtures
+        id: second
+        if: "!cancelled() && steps.build.outcome == 'success'"
+        env:
+          UPWIND_NATIVE_NEXT: ${{ matrix.pair.second }}
+          NEXT_COMMIT: ${{ matrix.pair.second-commit }}
+        run: bash .github/scripts/verify-native-fixtures.sh
+      - name: Retain bounded public fixture JavaScript for Next.js ${{ matrix.pair.second }}
+        if: failure() && steps.second.outcome == 'failure'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: native-next-server-minification-off-js-${{ matrix.node }}-next-${{ matrix.next }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/upwind-native-next-server-minification-off/upwind-native-next-diagnostics
-          if-no-files-found: warn
-          retention-days: 1
-      - name: Build and invoke the official App Router native fixture
-        id: official_native_app
-        if: always() && !cancelled() && steps.build.outcome == 'success'
-        shell: bash
-        run: |
-          set -euo pipefail
-          fixture_source="$RUNNER_TEMP/upwind-official-native-next/test/e2e/app-dir/turbopack-reports"
-          app_root="$RUNNER_TEMP/upwind-native-next-app-router"
-          mkdir "$app_root"
-          RUNNER_TEMP="$app_root" node tools/native-addon-next-ci.mts "$fixture_source"
-      - name: Retain bounded App Router fixture JavaScript after failure
-        if: failure() && steps.official_native_app.outcome == 'failure'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: native-next-app-router-js-${{ matrix.node }}-next-${{ matrix.next }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/upwind-native-next-app-router/upwind-native-next-diagnostics
+          name: native-next-compiled-js-${{ matrix.node }}-next-${{ matrix.pair.second }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/native-${{ matrix.pair.second }}/pages/upwind-native-next-diagnostics
+            ${{ runner.temp }}/native-${{ matrix.pair.second }}/diagnostic/upwind-native-next-diagnostics
+            ${{ runner.temp }}/native-${{ matrix.pair.second }}/app/upwind-native-next-diagnostics
           if-no-files-found: warn
           retention-days: 1
       - name: Verify the fixed Next require hook bootstrap
