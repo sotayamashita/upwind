@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-export UPWIND_NATIVE_NEXT="${1:?}" NEXT_COMMIT="${2:?}"
 root="$RUNNER_TEMP/upwind-native-fixtures/$UPWIND_NATIVE_NEXT"
 source_dir="$root/next"
 mkdir -p "$root/pages" "$root/app"
