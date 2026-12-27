@@ -51,14 +51,16 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: '1.27.4'
-          cache: false
+          # The host tests run without a module, so there is no go.sum to key the build cache.
+          cache: ${{ matrix.suite == 'routes' }}
+          cache-dependency-path: packages/adapter/src/go-routes/**/*.go
       # The middleware audit resolves Next's prepare-destination from the adapter's dev dependencies.
       - if: matrix.suite == 'proxy'
         run: pnpm --filter @upwind-tools/next-matrix... --filter @stayingupwind/adapter... install --frozen-lockfile
       - if: matrix.suite == 'routes'
         run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - if: matrix.suite == 'routes'
-        run: go test ./packages/adapter/src/go-routes/...
+        run: go test -count=1 ./packages/adapter/src/go-routes/...
         env:
           GO111MODULE: 'off'
       - if: matrix.suite == 'proxy'
