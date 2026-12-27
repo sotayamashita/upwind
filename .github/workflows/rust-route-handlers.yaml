@@ -55,7 +55,18 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown
+      - name: Install Rust and workspace dependencies
+        env:
+          SUITE: ${{ matrix.suite }}
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target wasm32-unknown-unknown &
+          toolchain=$!
+          install_args=(install --prod)
+          if [[ "$SUITE" == compiler ]]; then install_args=(--filter @stayingupwind/adapter... install); fi
+          status=0
+          pnpm --filter @upwind-tools/next-matrix... "${install_args[@]}" --frozen-lockfile || status=$?
+          wait "$toolchain" || status=$?
+          exit "$status"
       - name: Cache Cargo packages and compiler outputs
         if: matrix.suite == 'compiler'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -77,10 +88,6 @@ jobs:
           tar -xzf bindgen.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$bindgen/wasm-bindgen"
           tar -xzf sccache.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$cache/sccache"
           echo "RUSTC_WRAPPER=$HOME/.cargo/bin/sccache" >> "$GITHUB_ENV"
-      - if: matrix.suite != 'compiler'
-        run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
-      - if: matrix.suite == 'compiler'
-        run: pnpm --filter @upwind-tools/next-matrix... --filter @stayingupwind/adapter... install --frozen-lockfile
       - if: matrix.suite == 'compiler'
         working-directory: packages/adapter
         run: |
