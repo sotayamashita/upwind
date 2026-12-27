@@ -32,6 +32,8 @@ jobs:
     name: Native transport (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
+      # Leave an initial slot for the longer native addon batches.
+      max-parallel: 3
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: [24.24.0, 26.15.1]
