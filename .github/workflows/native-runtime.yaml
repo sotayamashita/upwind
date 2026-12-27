@@ -32,8 +32,7 @@ jobs:
     name: Native transport (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
-      # Leave two initial slots for the longer native addon and Rust jobs.
-      max-parallel: 2
+      max-parallel: 3
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: [24.24.0, 26.15.1]
@@ -48,13 +47,19 @@ jobs:
       - if: runner.os == 'Windows'
         run: pnpm --filter @stayingupwind/runtime... install --frozen-lockfile
       - if: runner.os == 'Linux'
-        id: linux-install
-        run: pnpm install --frozen-lockfile
+        run: pnpm --filter upwind... --filter @stayingupwind/adapter... --filter @stayingupwind/runtime... install --frozen-lockfile
       - name: Real Node HTTP transport and task lifetime
+        if: runner.os == 'Windows'
         run: pnpm exec vitest run --config vitest.config.mts test/native
         working-directory: packages/runtime
-      - name: Build public packages and probe the Node-only artifact
-        if: ${{ !cancelled() && steps.linux-install.outcome == 'success' }}
-        run: node packages/upwind/scripts/check-native.ts --out "$RUNNER_TEMP/native-runtime"
+      - name: Test transport and probe the packed Node-only artifact
+        if: runner.os == 'Linux'
+        run: |
+          (cd packages/runtime && pnpm exec vitest run --config vitest.config.mts test/native) &
+          transport=$!
+          status=0
+          node packages/upwind/scripts/check-native.ts --out "$RUNNER_TEMP/native-runtime" || status=$?
+          wait "$transport" || status=$?
+          exit "$status"
         env:
           NEXT_TELEMETRY_DISABLED: '1'
