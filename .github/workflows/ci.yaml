@@ -208,13 +208,13 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
-    name: Unit tests (${{ matrix.shard }}/4)
+    name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -227,21 +227,22 @@ jobs:
       - run: pnpm build
       # Group by measured project time. The complementary selection includes new projects and runtime:workers.
       - if: matrix.shard == 1
-        run: pnpm test --project adapter --project host --project deploy-tests --project native-cache
+        run: pnpm test --project adapter --project native-cache
       - if: matrix.shard == 2
-        run: pnpm test --project runtime --project upwind --project core
+        run: pnpm test --project runtime --project upwind
       - if: matrix.shard == 3
         run: pnpm test --project '!local' --project '!adapter' --project '!runtime' --project '!upwind' --project '!cache' --project '!core' --project '!host' --project '!deploy-tests' --project '!native-cache'
       - if: matrix.shard == 4
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
           parts="a page's parts"
-          xargs -P 4 -L 1 pnpm test <<EOF
-          --project cache --maxWorkers 2
+          xargs -P 3 -L 1 pnpm test <<EOF
           --project local --exclude test/check.test.ts --maxWorkers 2
           packages/local/test/check.test.ts -t "$parts"
           packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
           EOF
+      - if: matrix.shard == 5
+        run: pnpm test --project cache --project core --project host --project deploy-tests
 
   integration:
     name: Build integrations (Node ${{ matrix.node }})
