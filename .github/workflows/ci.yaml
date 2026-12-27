@@ -213,7 +213,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
-  # Keep the first wave small so lint and long fixture builds can claim runners.
+  # Give the longer local, runtime and mixed suites a head start over adapter and edge.
   unit-tests-long:
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
@@ -272,8 +272,6 @@ jobs:
     steps: *unit-steps
 
   integration:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -649,7 +647,7 @@ jobs:
           pnpm check:deploy-tests-account --isolated
           --adapter "$ADAPTER_TEST_ADAPTER" --upwind /srv/deploy-tests/upwind
 
-  # Queue the longest adapter alongside the integration builds.
+  # Give lint and long builds a head start without waiting for the full static checks.
   deploy-tests-opennext:
     needs: actions-lockfile
     if: ${{ !cancelled() }}
