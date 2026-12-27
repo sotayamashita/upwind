@@ -216,16 +216,15 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
-  # Queue adapter with the longer suites so it does not hold up the test gate.
-  unit-tests-long:
+  unit-tests:
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [4, 2, 5, 1]
-    steps: &unit-steps
+        shard: [1, 2, 3, 4, 5]
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -270,19 +269,10 @@ jobs:
       - if: matrix.shard == 5
         run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
 
-  unit-tests:
+  # Leave the first runner slots to the longer unit suites.
+  integration:
     needs: actions-lockfile
     if: ${{ !cancelled() }}
-    name: Unit tests (${{ matrix.shard }}/5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [3]
-    steps: *unit-steps
-
-  integration:
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -348,7 +338,7 @@ jobs:
 
   test:
     if: ${{ !cancelled() }}
-    needs: [unit-tests-long, unit-tests, integration]
+    needs: [unit-tests, integration]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
