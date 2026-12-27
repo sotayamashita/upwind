@@ -247,7 +247,8 @@ jobs:
       - if: matrix.shard == 1
         run: |
           xargs -P 2 -L 1 pnpm --filter <<'EOF'
-          @stayingupwind/adapter exec vitest run --config vitest.config.mts
+          @stayingupwind/adapter exec vitest run --config vitest.config.mts --exclude test/python-server.test.ts
+          @stayingupwind/adapter exec vitest run --config vitest.config.mts test/python-server.test.ts
           @stayingupwind/cache exec vitest run --config vitest.native.config.mts
           EOF
       - if: matrix.shard == 2
