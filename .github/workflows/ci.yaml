@@ -34,8 +34,8 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # With all six workflows active, queue the seven test jobs after the lock check
-  # and the shorter checks after local contracts. A failed predecessor must not skip them.
+  # Queue integrations and simulated deployments after the lock check, shorter jobs after
+  # local contracts. A failed predecessor must not skip independent checks.
   containers:
     needs: check-contracts
     if: ${{ !cancelled() }}
@@ -227,8 +227,6 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -622,7 +620,7 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: check-contracts
+    needs: actions-lockfile
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
