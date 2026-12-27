@@ -34,8 +34,7 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Let long fixture builds claim runners before the five unit shards. Release shorter jobs
-  # in stages without suppressing independent checks when their predecessors fail.
+  # Release shorter jobs in stages without suppressing independent checks when their predecessors fail.
   containers:
     needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
@@ -214,17 +213,16 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
-  unit-tests:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
+  # Queue the long middleware and runtime suites before the lockfile releases the other shards.
+  unit-tests-long:
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
-    steps:
+        shard: [4, 2]
+    steps: &unit-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -260,6 +258,18 @@ jobs:
           EOF
       - if: matrix.shard == 5
         run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
+
+  unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
+    name: Unit tests (${{ matrix.shard }}/5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 5, 3]
+    steps: *unit-steps
 
   integration:
     needs: actions-lockfile
@@ -330,7 +340,7 @@ jobs:
 
   test:
     if: ${{ !cancelled() }}
-    needs: [unit-tests, integration]
+    needs: [unit-tests-long, unit-tests, integration]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
