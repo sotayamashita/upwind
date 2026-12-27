@@ -32,8 +32,6 @@ jobs:
     name: Native transport (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
-      # Limit early contention with the longer fixture builds.
-      max-parallel: 2
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: [24.24.0, 26.15.1]
