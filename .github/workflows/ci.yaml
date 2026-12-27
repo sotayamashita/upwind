@@ -319,9 +319,11 @@ jobs:
 
           matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
           xargs -P 3 -L 1 env <<EOF &
-          UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --overlap-installs --fixture next-websocket --versions 16.2.0,$matrix_next_version
-          pnpm check:matrix --overlap-installs --fixture next-prerender-on-demand --versions 16.2.0,$matrix_next_version
+          UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --fixture next-websocket --versions 16.2.0
+          UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --fixture next-websocket --versions $matrix_next_version
           pnpm check:matrix --fixture next-webpack --versions $matrix_next_version
+          pnpm check:matrix --fixture next-prerender-on-demand --versions 16.2.0
+          pnpm check:matrix --fixture next-prerender-on-demand --versions $matrix_next_version
           pnpm check:matrix --fixture next-external-output --versions $matrix_next_version
           EOF
           fixtures=$!
@@ -596,7 +598,7 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
