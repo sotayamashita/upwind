@@ -34,10 +34,10 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Queue integrations and simulated deployments after the lock check, shorter jobs after
-  # local contracts. A failed predecessor must not skip independent checks.
+  # Keep early slots for long builds. Release unit tests after lock verification, medium jobs
+  # after local contracts and short jobs after the website, even when those checks fail.
   containers:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     name: Native Container startup
     runs-on: ubuntu-latest
@@ -227,6 +227,8 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -295,7 +297,7 @@ jobs:
           exit "$status"
 
   integration:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
@@ -375,7 +377,7 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   twoslash:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -426,7 +428,7 @@ jobs:
           retention-days: 14
 
   large-prerender:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -586,7 +588,7 @@ jobs:
   # Node.js's, asked, its markers read back by the logs hook, and its server stopped by the cleanup hook.
   # What the nightly suite runs on, checked on every pull request without Next.js's own checkout.
   deploy-tests-local:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     name: deploy-tests hooks (${{ matrix.target }})
     runs-on: ubuntu-latest
@@ -620,7 +622,7 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
@@ -732,7 +734,7 @@ jobs:
   # The Cache Components example, on the released packages its lockfile names: built, served in
   # `workerd`, and asked by its own `verify.mjs` whether its cache holds and is invalidated.
   cache-components-example:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -767,7 +769,7 @@ jobs:
           node verify.mjs || { cat "$RUNNER_TEMP/preview.log"; exit 1; }
 
   audit:
-    needs: check-contracts
+    needs: website
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
