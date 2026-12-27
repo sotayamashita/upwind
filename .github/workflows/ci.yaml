@@ -299,11 +299,11 @@ jobs:
           NODE
 
           matrix_next_version="$(node -p 'require("./packages/adapter/node_modules/next/package.json").version')"
-          xargs -P 2 -L 1 env <<EOF &
+          xargs -P 3 -L 1 env <<EOF &
           UPWIND_WEBSOCKET_DEV_CHECK=1 pnpm check:matrix --overlap-installs --fixture next-websocket --versions 16.2.0,$matrix_next_version
           pnpm check:matrix --overlap-installs --fixture next-prerender-on-demand --versions 16.2.0,$matrix_next_version
-          pnpm check:matrix --fixture next-external-output --versions $matrix_next_version
           pnpm check:matrix --fixture next-webpack --versions $matrix_next_version
+          pnpm check:matrix --fixture next-external-output --versions $matrix_next_version
           EOF
           fixtures=$!
           (
