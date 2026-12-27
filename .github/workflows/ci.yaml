@@ -78,23 +78,24 @@ jobs:
       # order, and only packages that write artifacts have a `build`.
       - run: pnpm build
       # check-contracts already builds the same declarations. Keep its three projects out of this pass.
-      - run: |
-          pnpm -r --no-sort --filter '!./' --filter '!./packages/cache' --filter '!./packages/local' --filter '!./packages/upwind' typecheck
-          pnpm exec tsc --noEmit -p tsconfig.json
+      - name: Check workspace types and independent repository checks
+        run: |
+          pnpm -r --no-sort --filter '!./' --filter '!./packages/cache' --filter '!./packages/local' --filter '!./packages/upwind' typecheck &
+          types=$!
+          status=0
+          xargs -P 2 -L 1 pnpm <<'EOF' || status=$?
+          exec tsc --noEmit -p tsconfig.json
+          format
+          knip
+          check:patches
+          check:agent-rules
+          check:vocabulary --format github
+          EOF
+          wait "$types" || status=$?
+          exit "$status"
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/typecheck-bytecode
-      - run: pnpm format
-      - run: pnpm knip
-      # Every rewrite of Next.js's output still finds what it insists on, in the version this
-      # repository builds against. The whole supported range, and the canary, are the
-      # `next-matrix` workflow's: they cost a download per version.
-      - run: pnpm check:patches
-      # The agent rules `create-upwind` writes are still the ones Next.js writes. Text copied out of
-      # another project goes stale without saying so, and this one is compared byte for byte.
-      - run: pnpm check:agent-rules
-      # The packages that serve and deploy a deployment say nothing of any one host
-      # (`tools/vocabulary`): each mention is annotated on the line that makes it.
-      - run: pnpm check:vocabulary --format github
+          NODE_OPTIONS: --max-semi-space-size=64
 
   lint-shards:
     name: Lint (${{ matrix.group }})
@@ -128,12 +129,12 @@ jobs:
           packages/runtime
           EOF
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=8192 --max-semi-space-size=64
       - name: Lint cache, local validation and core
         if: ${{ matrix.group == 'cache-local' }}
         run: printf '%s\n' packages/cache packages/local packages/core | xargs -P 3 -n 1 pnpm exec eslint --max-warnings 0
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=8192 --max-semi-space-size=64
       - name: Lint all remaining files
         if: ${{ matrix.group == 'remaining' }}
         # Keep each TypeScript project in one process so workers don't all load its declarations.
@@ -144,7 +145,7 @@ jobs:
           . --ignore-pattern 'packages/{adapter,runtime,cache,local,core,upwind,edge}/**'
           EOF
         env:
-          NODE_OPTIONS: --max-old-space-size=8192
+          NODE_OPTIONS: --max-old-space-size=8192 --max-semi-space-size=64
 
   lint:
     if: ${{ !cancelled() }}
