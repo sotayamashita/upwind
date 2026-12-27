@@ -83,7 +83,12 @@ jobs:
         run: pnpm --filter @upwind-tools/next-matrix... --filter @stayingupwind/adapter... install --frozen-lockfile
       - if: matrix.suite == 'compiler'
         working-directory: packages/adapter
-        run: pnpm exec vitest run test/rust-compiler*.test.ts
+        run: |
+          # The symlink case rebuilds several Cargo layouts. Keep its temporary project in a separate process.
+          xargs -P 2 -L 1 pnpm exec vitest run test/rust-compiler*.test.ts <<'EOF'
+          -t 'tracks symlink chains'
+          -t '^(?![\s\S]*tracks symlink chains)'
+          EOF
         env:
           UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
@@ -108,7 +113,7 @@ jobs:
   workerd:
     needs: rust
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:
