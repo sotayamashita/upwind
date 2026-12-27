@@ -54,7 +54,7 @@ jobs:
           cache: false
       # The middleware audit resolves Next's prepare-destination from the adapter's dev dependencies.
       - if: matrix.suite == 'proxy'
-        run: pnpm install --frozen-lockfile
+        run: pnpm --filter @upwind-tools/next-matrix... --filter @stayingupwind/adapter... install --frozen-lockfile
       - if: matrix.suite == 'routes'
         run: pnpm --filter @upwind-tools/next-matrix... install --prod --frozen-lockfile
       - if: matrix.suite == 'routes'
@@ -70,12 +70,16 @@ jobs:
       - run: pnpm --filter @stayingupwind/adapter build
       - if: matrix.suite == 'routes'
         run: |
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
+          EOF
       - if: matrix.suite == 'proxy'
         run: |
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
+          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy-path
+          --versions 16.5.0-rc.6,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-proxy
+          EOF
 
   workerd:
     needs: go
