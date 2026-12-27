@@ -248,7 +248,11 @@ jobs:
       # Edge reads runtime sources directly, but doesn't need cache's adapter dev dependency and its Next.js versions.
       - if: matrix.shard == 3
         run: pnpm --filter @stayingupwind/edge... --filter @stayingupwind/deploy... --filter @stayingupwind/cache --filter @stayingupwind/runtime... install --frozen-lockfile
-      - if: matrix.shard != 1 && matrix.shard != 3
+      - if: matrix.shard == 4
+        run: |
+          pnpm --filter @stayingupwind/local... install --frozen-lockfile
+          pnpm --filter @stayingupwind/adapter build
+      - if: matrix.shard != 1 && matrix.shard != 3 && matrix.shard != 4
         run: |
           pnpm install --frozen-lockfile
           pnpm build
@@ -269,14 +273,15 @@ jobs:
           # Each isolated Miniflare database waits for synchronous writes on startup.
           TMPDIR: /dev/shm
       - if: matrix.shard == 4
+        working-directory: packages/local
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
           parts="a page's parts"
           xargs -P 4 -L 1 pnpm test <<EOF
-          --project local --exclude test/check.test.ts --maxWorkers 1
-          packages/local/test/check.test.ts -t "$parts"
-          packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)[\s\S]*a page"
-          packages/local/test/check.test.ts -t "^(?![\s\S]*a page)"
+          --exclude test/check.test.ts --maxWorkers 1
+          test/check.test.ts -t "$parts"
+          test/check.test.ts -t "^(?![\s\S]*$parts)[\s\S]*a page"
+          test/check.test.ts -t "^(?![\s\S]*a page)"
           EOF
       - if: matrix.shard == 5
         run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
