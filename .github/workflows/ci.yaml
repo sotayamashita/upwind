@@ -22,7 +22,7 @@ env:
 jobs:
   actions-lockfile:
     name: Actions lockfile
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
@@ -175,8 +175,6 @@ jobs:
             xargs -P 3 -n 1 pnpm check:deploy-tests --group
 
   check-contracts:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: Local runtime contracts
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -189,16 +187,16 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - id: build
-        run: pnpm build
-      - run: pnpm -r --no-sort --filter ./packages/cache --filter ./packages/local --filter ./packages/upwind typecheck
-        env:
-          NODE_COMPILE_CACHE: ${{ runner.temp }}/typecheck-bytecode
-      - name: Check local runtime contracts in separate temporary projects
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: pnpm build
+      - name: Typecheck and verify local runtime contracts
         run: |
+          pnpm -r --no-sort --filter ./packages/cache --filter ./packages/local --filter ./packages/upwind typecheck &
+          types=$!
+          status=0
           printf '%s\n' check:durable-objects check:cloudflare-workflows check:ai |
-            xargs -P 3 -n 1 pnpm
+            xargs -P 3 -n 1 pnpm || status=$?
+          wait "$types" || status=$?
+          exit "$status"
         env:
           # Persistence checks reload the same modules in fresh Node processes.
           NODE_COMPILE_CACHE: ${{ runner.temp }}/runtime-bytecode
