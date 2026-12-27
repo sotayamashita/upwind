@@ -653,7 +653,8 @@ jobs:
           "$ACCOUNT_JOB" give . adapter
       - name: Install both isolated checkouts
         run: |
-          pnpm --filter @upwind-tools/deploy-tests... --filter ./packages/upwind... install --frozen-lockfile &
+          # The suite builds the adapter in its own checkout. The fake account only runs the Workers.
+          pnpm --filter @upwind-tools/deploy-tests... --filter ./packages/upwind... --filter '!@stayingupwind/adapter' install --frozen-lockfile &
           host=$!
           status=0
           "$ACCOUNT_JOB" suite adapter /srv/deploy-tests/adapter/tools/deploy-tests/scripts/account-suite.sh adapter || status=$?
