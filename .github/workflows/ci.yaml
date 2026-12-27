@@ -114,12 +114,16 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: pnpm install --frozen-lockfile
-      # Only SDK and auth expose their declarations through dist in the workspace.
-      - run: pnpm --filter @stayingupwind/sdk --filter @stayingupwind/auth build
+      # Local pulls in the adapter's native worker inputs, but its workflow fixture imports SDK source directly.
+      - if: matrix.group != 'remaining'
+        run: pnpm --filter @stayingupwind/local... --filter @stayingupwind/sdk install --frozen-lockfile
       # The missing-resource rule resolves published paths in adapter/test/node-gate.test.ts.
       - if: matrix.group == 'compiler-runtime'
         run: pnpm --filter @stayingupwind/adapter build
+      - if: matrix.group == 'remaining'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @stayingupwind/sdk --filter @stayingupwind/auth build
       # The package groups and the complementary repository scan cover every lint target.
       # Keep the same typed config in each process, including imported types from other packages.
       - name: Lint compiler and runtime
