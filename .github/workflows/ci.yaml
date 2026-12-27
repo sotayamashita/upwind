@@ -147,7 +147,7 @@ jobs:
   lint:
     if: ${{ !cancelled() }}
     needs: [lint-shards]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:
@@ -207,7 +207,7 @@ jobs:
   check:
     if: ${{ !cancelled() }}
     needs: [actions-lockfile, check-static, lint, check-contracts, deploy-hook-contracts]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:
