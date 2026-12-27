@@ -22,7 +22,7 @@ env:
 jobs:
   actions-lockfile:
     name: Actions lockfile
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     env:
       GH_TOKEN: ${{ github.token }}
@@ -56,6 +56,8 @@ jobs:
           UPWIND_CONTAINER_INTEGRATION: '1'
 
   check-static:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Typecheck and static checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -444,7 +446,7 @@ jobs:
           retention-days: 14
 
   instrumentation:
-    needs: check-static
+    needs: check-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -532,7 +534,7 @@ jobs:
   # from the packs and built with `upwind build`, and the command run from that copy — the stack's
   # Workers the ones it ships, not bundled from this repository's sources.
   preview:
-    needs: actions-lockfile
+    needs: check-contracts
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
