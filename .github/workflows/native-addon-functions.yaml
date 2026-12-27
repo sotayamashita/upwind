@@ -24,8 +24,9 @@ jobs:
     timeout-minutes: 35
     strategy:
       fail-fast: false
+      # Admit both longer 16.5.3 jobs before the cap delays the final pair.
+      max-parallel: 6
       matrix:
-        node: [24.24.0, 26.15.1]
         # The two fixtures share /bundle, so run paired releases in sequence on each runner.
         pair:
           - first: '16.5.3'
@@ -44,6 +45,7 @@ jobs:
             first-commit: 62f94d4a9a8fc30e79a6295413cfeba462ab75ac
             second: '16.4.6'
             second-commit: 54b876b6b161b0ecda19562eb264bec637e60d6d
+        node: [24.24.0, 26.15.1]
     env:
       # The official fixtures build with this release; the SDK's own tests pin theirs.
       UPWIND_NATIVE_NEXT: ${{ matrix.pair.first }}
