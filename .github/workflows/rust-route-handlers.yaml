@@ -93,25 +93,23 @@ jobs:
           tar -xzf bindgen.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$bindgen/wasm-bindgen"
           tar -xzf sccache.tar.gz -C "$HOME/.cargo/bin" --strip-components=1 "$cache/sccache"
           echo "RUSTC_WRAPPER=$HOME/.cargo/bin/sccache" >> "$GITHUB_ENV"
-      - if: matrix.suite == 'compiler'
-        working-directory: packages/adapter
-        run: |
-          # The symlink case rebuilds several Cargo layouts. Keep its temporary project in a separate process.
-          xargs -P 2 -L 1 pnpm exec vitest run test/rust-compiler*.test.ts <<'EOF'
-          -t 'tracks symlink chains'
-          -t '^(?![\s\S]*tracks symlink chains)'
-          EOF
-        env:
-          UPWIND_TEST_RUST: '1'
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Build and verify ${{ matrix.fixture }}
         env:
           FIXTURE: ${{ matrix.fixture }}
+          SUITE: ${{ matrix.suite }}
         run: |
-          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs --fixture "$FIXTURE" <<'EOF'
+          if [[ "$SUITE" == compiler ]]; then
+            (cd packages/adapter && UPWIND_TEST_RUST=1 pnpm exec vitest run test/rust-compiler*.test.ts) &
+            tests=$!
+          fi
+          status=0
+          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs --fixture "$FIXTURE" <<'EOF' || status=$?
           --versions 16.5.0,16.5.1
           --versions 16.5.2,16.5.3
           EOF
+          if [[ "$SUITE" == compiler ]]; then wait "$tests" || status=$?; fi
+          exit "$status"
       - name: Build and test the Rust palette example
         if: matrix.suite == 'routes'
         working-directory: examples/next-rust
