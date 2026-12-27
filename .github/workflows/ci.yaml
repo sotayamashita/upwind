@@ -232,15 +232,23 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      # Edge tests import the deploy manifest and cache host directly from sibling sources.
+      - if: matrix.shard == 3
+        run: pnpm --filter @stayingupwind/edge... --filter @stayingupwind/deploy... --filter @stayingupwind/cache... install --frozen-lockfile
+      - if: matrix.shard != 3
+        run: pnpm install --frozen-lockfile
+      - if: matrix.shard != 3
+        run: pnpm build
       # Group by measured project time. The complementary selection includes new projects and runtime:workers.
       - if: matrix.shard == 1
         run: pnpm test --project adapter --project native-cache
       - if: matrix.shard == 2
         run: pnpm test --project runtime --project upwind
       - if: matrix.shard == 3
-        run: pnpm test --project edge
+        run: pnpm --filter @stayingupwind/edge test
+        env:
+          # Each isolated Miniflare database waits for synchronous writes on startup.
+          TMPDIR: /dev/shm
       - if: matrix.shard == 4
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
