@@ -120,6 +120,7 @@ export interface CheckedStack extends LocalStack {
   readonly site: URL;
   /** Whether every page and file is asked for as one visitor alone (`CheckOptions.visitors`). */
   readonly oneVisitor?: boolean | undefined;
+  readonly parallelRouters?: boolean | undefined;
   /** A response's own trace snapshot, retained after that trace is released. */
   readonly generationEvidence?: ReadonlyMap<string, RecordedGeneration> | undefined;
 }

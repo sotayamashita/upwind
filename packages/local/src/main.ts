@@ -26,7 +26,7 @@ import {
  *
  *   node src/main.ts serve --dir <app> [--port <port>] [<environment>]
  *       serve it until interrupted
- *   node src/main.ts check --dir <app> [--shard <index>/<total>] [<environment>]
+ *   node src/main.ts check --dir <app> [--shard <index>/<total>] [--parallel-routers] [<environment>]
  *       ask it once for every prerendered route, every file of the build and every app Function
  *
  * `<environment>` is any of `--env-file <file>`, which gives the application's Functions the
@@ -50,7 +50,7 @@ import {
 /** The highest port a socket listens on. */
 const MAX_PORT = 65_535;
 const USAGE =
-  'usage: main.ts serve|check --dir <app> [--port <port>] [--env-file <file>]… [--kv|--r2|--d1 <name>]… [--images] [--delivery-policy <id|file>] [--csp-nonce enforce|report-only [--csp-strict-dynamic]] [--prover-agent <agent>] [--hostname <host>] [--gate <name>=<url>]… [--shard <index>/<total> (check only)]';
+  'usage: main.ts serve|check --dir <app> [--port <port>] [--env-file <file>]… [--kv|--r2|--d1 <name>]… [--images] [--delivery-policy <id|file>] [--csp-nonce enforce|report-only [--csp-strict-dynamic]] [--prover-agent <agent>] [--hostname <host>] [--gate <name>=<url>]… [--shard <index>/<total> (check only)] [--parallel-routers (check only)]';
 
 function log(message: string): void {
   process.stderr.write(`${message}\n`);
@@ -92,6 +92,7 @@ function commandLine() {
       // The hostname a check names the site by, where a host's validation asks under its own.
       hostname: { type: 'string' },
       shard: { type: 'string' },
+      'parallel-routers': { type: 'boolean' },
       'csp-nonce': { type: 'string' },
       'csp-strict-dynamic': { type: 'boolean' },
       // Where each gate the build declares answers, as `<name>=<url>`.
@@ -201,6 +202,9 @@ function askedOf(
   values: ReturnType<typeof commandLine>['values'],
   command: string | undefined,
 ): Asked {
+  if (command !== 'check' && values['parallel-routers'] === true) {
+    return { refused: '--parallel-routers is only for check' };
+  }
   const partition = shardOf(values.shard, command);
   if ('refused' in partition) {
     return partition;
@@ -272,6 +276,7 @@ async function main(): Promise<number> {
       proverAgent: values['prover-agent'],
       hostname,
       shard: served.shard,
+      parallelRouters: values['parallel-routers'],
     });
     for (const { path: asked, reason } of skipped) {
       log(`${asked}: not judged, ${reason}`);

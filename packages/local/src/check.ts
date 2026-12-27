@@ -153,6 +153,8 @@ export interface CheckOptions {
    * in a time a build of many pages can wait for.
    */
   readonly visitors?: 'every' | 'one' | undefined;
+  /** Only for applications where requests from distinct browsers cannot affect one another. */
+  readonly parallelRouters?: boolean | undefined;
   /**
    * The agent it asks as before any browser, and probes each Function as, as a deployment's
    * validation asks as its prover: where a host's validation proves a build as an agent of its own,
@@ -697,7 +699,12 @@ export async function checkStack(
   assertCheckShard(options.shard);
   const prover = options.proverAgent ?? DEFAULT_PROVER_AGENT;
   const site = siteOf(stack, options.hostname);
-  const checked: CheckedStack = { ...stack, site, oneVisitor: options.visitors === 'one' };
+  const checked: CheckedStack = {
+    ...stack,
+    site,
+    oneVisitor: options.visitors === 'one',
+    parallelRouters: options.parallelRouters,
+  };
   const tally = new Tally(options.progress);
   tally.begin('rules');
   await misheldRules(checked, tally);

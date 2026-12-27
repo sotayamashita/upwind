@@ -11261,7 +11261,9 @@ describe('what the check makes of the middleware', () => {
       // A host whose validation proves as Firefox.
       const firefox = 'Mozilla/5.0 (X11; Linux x86_64; rv:143.0) Gecko/20100101 Firefox/143.0';
       const result = await checkStack(stackOf(routes, {}), { proverAgent: firefox });
-      const asking = (partsAskedEach.get('/|/_tree') ?? []).map((asked) => asked['user-agent']);
+      const asking = (partsAskedEach.get('/|/_tree') ?? []).map(
+        (asked) => asked['user-agent'] ?? '',
+      );
 
       expect(result).toStrictEqual({ checked: 1, failures: [], skipped: [] });
       // As the prover, and as each of the five browsers, each with a referrer and with none.
@@ -11274,6 +11276,20 @@ describe('what the check makes of the middleware', () => {
           expect.stringContaining('Macintosh'),
           expect.stringContaining('Android'),
         ]),
+      );
+
+      partsAskedEach.clear();
+      const parallel = await checkStack(stackOf(routes, {}), {
+        proverAgent: firefox,
+        parallelRouters: true,
+      });
+      const parallelAsks = (partsAskedEach.get('/|/_tree') ?? []).map(
+        (ask) => ask['user-agent'] ?? '',
+      );
+
+      expect(parallel).toStrictEqual(result);
+      expect(parallelAsks.toSorted(compareCodeUnits)).toStrictEqual(
+        asking.toSorted(compareCodeUnits),
       );
     });
 

@@ -104,7 +104,7 @@ function routersOf(navigation: Readonly<Record<string, string>>): Router[] {
 
 /**
  * Why a route's parts are not answered as the edge answers each from what the build wrote
- * (`partFailure`), asked for as each browser's router asks for them, one after another
+ * (`partFailure`), asked for as each browser's router asks for them, in browser order by default
  * (`flowFailure`): the first that is not, in a verdict's words.
  */
 export async function partsFailure(
@@ -119,13 +119,23 @@ export async function partsFailure(
   const sent = { cookie, to: asked.sentTo ?? page, scoped: asked.scoped };
   // Each request asked once, whichever flow asks it again.
   const answered: AnsweredAsks = { judged: new Map(), followed: new Map() };
-  for (const router of routers) {
+  const check = async (router: Router): Promise<string | undefined> => {
     for (const origin of originsOf(stack, page)) {
       const failure = await originFailure(stack, asked, { router, origin, sent, answered });
       if (failure !== undefined) {
         return failure;
       }
     }
+    return undefined;
+  };
+  if (stack.parallelRouters === true) {
+    // Keep cookie flows sequential within each browser and report failures in browser order.
+    const results = await Promise.all(routers.map((router) => check(router)));
+    return results.find((failure) => failure !== undefined);
+  }
+  for (const router of routers) {
+    const failure = await check(router);
+    if (failure !== undefined) return failure;
   }
   return undefined;
 }
