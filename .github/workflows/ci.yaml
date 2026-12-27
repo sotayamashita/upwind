@@ -34,8 +34,8 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Queue integrations after the lockfile, preview and instrumentation after static checks,
-  # and short jobs after hook contracts. Failed predecessors must not suppress independent checks.
+  # Let long fixture builds claim runners before the five unit shards. Release shorter jobs
+  # in stages without suppressing independent checks when their predecessors fail.
   containers:
     needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
@@ -215,6 +215,8 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -591,7 +593,7 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-account:
-    needs: actions-lockfile
+    needs: check-static
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
