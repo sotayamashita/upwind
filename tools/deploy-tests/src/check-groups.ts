@@ -1,5 +1,6 @@
 export const CHECK_GROUPS = [
   'host',
+  'own-url',
   'environment',
   'lifecycle-workspace',
   'install-manager',

@@ -599,8 +599,6 @@ async function main(groups: readonly CheckGroup[]): Promise<void> {
       probed !== undefined &&
         unprovenAt - probed >= Number(env['ADAPTER_TEST_SETTLE_SECONDS']) * MS_PER_SECOND,
     );
-
-    await ownUrlScenarios(deploymentId, appDir, env);
   };
   const scenario = {
     deploymentId,
@@ -613,6 +611,7 @@ async function main(groups: readonly CheckGroup[]): Promise<void> {
   };
   try {
     if (groups.includes('host')) await hostChecks();
+    if (groups.includes('own-url')) await ownUrlScenarios(deploymentId, appDir, env);
     if (groups.includes('environment')) {
       await nativeConfigScenario(scenario);
       await suiteEnvScenario(deploymentId, appDir, env);

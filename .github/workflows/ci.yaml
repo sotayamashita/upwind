@@ -171,8 +171,8 @@ jobs:
       # The mock application resolves Next from the adapter's development dependencies.
       - run: pnpm --filter @upwind-tools/deploy-tests... --filter @stayingupwind/adapter install --frozen-lockfile
       - run: |
-          printf '%s\n' host environment lifecycle-workspace install-manager |
-            xargs -P 2 -n 1 pnpm check:deploy-tests --group
+          printf '%s\n' host own-url environment lifecycle-workspace install-manager |
+            xargs -P 3 -n 1 pnpm check:deploy-tests --group
 
   check-contracts:
     needs: actions-lockfile

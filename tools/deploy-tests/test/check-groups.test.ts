@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import { selectCheckGroups } from '../src/check-groups.ts';
 
-const GROUPS = ['host', 'environment', 'lifecycle-workspace', 'install-manager'] as const;
+const GROUPS = [
+  'host',
+  'own-url',
+  'environment',
+  'lifecycle-workspace',
+  'install-manager',
+] as const;
 const CHECK = new URL('../src/check.ts', import.meta.url).href;
 /** Refuse any fixture allocation while the real CLI rejects its invalid arguments. */
 const BEFORE_FIXTURES = `
