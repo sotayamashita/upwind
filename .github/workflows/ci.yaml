@@ -34,8 +34,8 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Give long jobs first access to runners, then medium checks after the lockfile and short
-  # checks after hook contracts. A failed predecessor must not suppress independent checks.
+  # Queue integrations after the lockfile, preview and instrumentation after static checks,
+  # and short jobs after hook contracts. Failed predecessors must not suppress independent checks.
   containers:
     needs: deploy-hook-contracts
     if: ${{ !cancelled() }}
@@ -187,11 +187,13 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - id: build
+        run: pnpm build
       - run: pnpm -r --no-sort --filter ./packages/cache --filter ./packages/local --filter ./packages/upwind typecheck
         env:
           NODE_COMPILE_CACHE: ${{ runner.temp }}/typecheck-bytecode
       - name: Check local runtime contracts in separate temporary projects
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           printf '%s\n' check:durable-objects check:cloudflare-workflows check:ai |
             xargs -P 3 -n 1 pnpm
@@ -426,7 +428,7 @@ jobs:
           retention-days: 14
 
   instrumentation:
-    needs: actions-lockfile
+    needs: check-static
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -528,7 +530,7 @@ jobs:
   # from the packs and built with `upwind build`, and the command run from that copy — the stack's
   # Workers the ones it ships, not bundled from this repository's sources.
   preview:
-    needs: actions-lockfile
+    needs: check-static
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
