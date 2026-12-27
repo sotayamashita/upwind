@@ -515,18 +515,20 @@ jobs:
           pnpm --filter @stayingupwind/local... install --frozen-lockfile
           wait "$fixture"
       - run: pnpm --filter @stayingupwind/adapter build
-      - id: build
-        run: npm run build:local
+      - run: npm run build:local
         working-directory: fixtures/next-local
-      # What the check leaves unasked: what the fixture renders on request (its README).
-      - run: node probe.mts
-        working-directory: fixtures/next-local
-      # Start the slow streaming route first. Each stack reads the same build, and 7/8
-      # and 3/8 together cover the third quarter.
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      # The streaming route has independent browser sessions. Start it alongside the fixture probes.
+      - name: Probe the fixture and check all local stack shards
         run: |
-          printf '%s\n' 7/8 1/4 2/4 4/4 3/8 |
-            xargs -P 4 -n 1 pnpm local:check --dir fixtures/next-local --shard
+          pnpm local:check --dir fixtures/next-local --parallel-routers --shard 7/8 &
+          stream=$!
+          failed=0
+          node fixtures/next-local/probe.mts || failed=1
+          # 3/8 and 7/8 together cover the third quarter.
+          printf '%s\n' 1/4 2/4 4/4 3/8 |
+            xargs -P 3 -n 1 pnpm local:check --dir fixtures/next-local --shard || failed=1
+          wait "$stream" || failed=1
+          exit "$failed"
 
   # `upwind preview` as it is installed: the packages packed, a copy of the deploy fixture installed
   # from the packs and built with `upwind build`, and the command run from that copy — the stack's
