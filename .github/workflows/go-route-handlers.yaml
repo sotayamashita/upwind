@@ -70,10 +70,8 @@ jobs:
       - run: pnpm --filter @stayingupwind/adapter build
       - if: matrix.suite == 'routes'
         run: |
-          xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
-          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
-          --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
-          EOF
+          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
+          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
       - if: matrix.suite == 'proxy'
         run: |
           xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
