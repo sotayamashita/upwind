@@ -113,6 +113,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # Only SDK and auth expose their declarations through dist in the workspace.
       - run: pnpm --filter @stayingupwind/sdk --filter @stayingupwind/auth build
+      # The missing-resource rule resolves published paths in adapter/test/node-gate.test.ts.
+      - if: matrix.group == 'compiler-runtime'
+        run: pnpm --filter @stayingupwind/adapter build
       # The package groups and the complementary repository scan cover every lint target.
       # Keep the same typed config in each process, including imported types from other packages.
       - name: Lint compiler and runtime
@@ -298,8 +301,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Base64 encoding and error contracts on both Node releases
         run: pnpm --filter @stayingupwind/core exec vitest run --config vitest.config.mts test/bytes.test.ts
-      # Packing builds adapter and upwind via prepack. Only the scaffold CLI runs unpacked.
-      - run: pnpm --filter create-upwind build
+      # Packing builds adapter and upwind via prepack. The WebSocket fixture also reads the built SDK.
+      - run: pnpm --filter create-upwind --filter @stayingupwind/sdk build
       - name: Verify Next.js fixtures and typecheck the generated application
         run: |
           scaffold_dir="$(mktemp -d)"
