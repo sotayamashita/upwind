@@ -272,10 +272,11 @@ jobs:
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
           parts="a page's parts"
-          xargs -P 3 -L 1 pnpm test <<EOF
-          --project local --exclude test/check.test.ts --maxWorkers 2
+          xargs -P 4 -L 1 pnpm test <<EOF
+          --project local --exclude test/check.test.ts --maxWorkers 1
           packages/local/test/check.test.ts -t "$parts"
-          packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)"
+          packages/local/test/check.test.ts -t "^(?![\s\S]*$parts)[\s\S]*a page"
+          packages/local/test/check.test.ts -t "^(?![\s\S]*a page)"
           EOF
       - if: matrix.shard == 5
         run: pnpm test --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local'
