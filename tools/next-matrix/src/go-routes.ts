@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { get, type IncomingMessage } from 'node:http';
-import path from 'node:path';
 import { buffer } from 'node:stream/consumers';
 import { gunzipSync } from 'node:zlib';
 
@@ -178,13 +177,21 @@ async function verifyHeaderBytes(origin: URL): Promise<void> {
   assert.deepEqual(Buffer.from(await response.arrayBuffer()), expected);
 }
 
+// Both layouts copy next-go-routes. The native build clears the adapter, their only difference.
+const verifiedNativeVersions = new Set<string>();
+
+export async function verifyNativeGoRoutes(app: string, version: string): Promise<void> {
+  if (verifiedNativeVersions.has(version)) return;
+  await withNativeGoApp(app, verify);
+  verifiedNativeVersions.add(version);
+}
+
 export async function singleGoRoutesHold(
   bundle: DeploymentBundle,
   _dependencies: unknown,
   out: string,
 ): Promise<string[]> {
   assert.equal(bundle.functions.split, undefined);
-  await withNativeGoApp(path.dirname(out), verify);
   const { Miniflare } = await import('miniflare');
   const log = logLines();
   const runtime = new Miniflare({
@@ -226,7 +233,6 @@ export async function goRoutesHold(
   const js = bundle.entrypoints.find((entry) => entry.pathname === '/site/api/js');
   assert.ok(js);
   assert.equal(js.function, undefined);
-  await withNativeGoApp(path.dirname(out), verify);
   const { startStack } = await import('@stayingupwind/local');
   const lines: string[] = [];
   const stack = await startStack({

@@ -72,8 +72,7 @@ jobs:
       - run: pnpm --filter @stayingupwind/adapter build
       - if: matrix.suite == 'routes'
         run: |
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes
-          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes-single
+          pnpm check:matrix --overlap-installs --versions 16.5.0-rc.5,16.5.0,16.5.1,16.5.2,16.5.3 --fixture next-go-routes,next-go-routes-single
       - if: matrix.suite == 'proxy'
         run: |
           xargs -P 2 -L 1 pnpm check:matrix --overlap-installs <<'EOF'
@@ -84,7 +83,7 @@ jobs:
   workerd:
     needs: go
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:

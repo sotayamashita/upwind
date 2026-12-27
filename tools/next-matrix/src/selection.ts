@@ -8,6 +8,9 @@ export function selectFixtures<T extends SelectableFixture>(
   fixtures: readonly T[],
   only: string | undefined,
 ): readonly T[] {
+  if (only?.includes(',') === true) {
+    return only.split(',').flatMap((name) => selectFixtures(fixtures, name.trim()));
+  }
   const selected = fixtures.filter((fixture) =>
     only === undefined ? fixture.proofVersions === undefined : fixture.name === only,
   );

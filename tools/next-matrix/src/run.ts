@@ -18,7 +18,7 @@ import {
 } from './coverage.ts';
 import { externalOutputHolds } from './external-output.ts';
 import { conditionalGoProxyHolds, pathGoProxyHolds } from './go-proxy.ts';
-import { goRoutesHold, singleGoRoutesHold } from './go-routes.ts';
+import { goRoutesHold, singleGoRoutesHold, verifyNativeGoRoutes } from './go-routes.ts';
 import { importInstalledGoSdk } from './go-sdk.ts';
 import { instrumentationHolds } from './instrumentation.ts';
 import { largePrerenderHolds } from './large-prerender.ts';
@@ -550,6 +550,9 @@ async function build(
       ['16.2.0', '16.4.6', '16.5.0', '16.5.1', '16.5.2', '16.5.3'].includes(version)
     ) {
       await run(process.execPath, ['check-browser-polyfills.mjs'], app);
+    }
+    if (fixture.name === 'next-go-routes' || fixture.name === 'next-go-routes-single') {
+      await verifyNativeGoRoutes(app, version);
     }
     return { fixture: fixture.name, version, problems: await checkOutput(fixture, app) };
   } finally {

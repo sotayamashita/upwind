@@ -30,6 +30,20 @@ describe('dedicated proof fixture selection', () => {
     }).not.toThrow();
   });
 
+  it('selects both Go layouts in order and rejects a missing second fixture', () => {
+    const names = ['next-go-routes', 'next-go-routes-single'];
+    const selected = selectFixtures(fixtures, names.join(','));
+
+    expect(selected.map((entry) => entry.sourceFixture ?? entry.name)).toStrictEqual([
+      'next-go-routes',
+      'next-go-routes',
+    ]);
+    expect(selected.map((entry) => entry.name)).toStrictEqual(names);
+    expect(() => selectFixtures(fixtures, 'next-go-routes,missing')).toThrow(
+      'no fixture named "missing"',
+    );
+  });
+
   it.each(fixtures.filter((fixture) => fixture.proofVersions !== undefined))(
     'runs $name only for an explicit name and its supported proof versions',
     (fixture) => {

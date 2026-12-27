@@ -77,9 +77,10 @@ $ pnpm check:matrix --versions 16.3.0,latest,canary
 ```
 
 `--versions` takes release numbers and registry tags (`latest`, `canary`, `beta`, `rc`) in any
-mixture; it defaults to `latest,canary`. `--fixture <name>` builds one of them, or one of the proofs
-above, which has to be given versions it was written for. `--keep` leaves the temporary application
-in place and prints where, for when a failure needs looking at rather than reading about.
+mixture; it defaults to `latest,canary`. `--fixture` takes a comma-separated list of
+names. Each proof must support every requested version. The two Go route layouts share one native
+Next.js reference check per version and build their adapter outputs separately. `--keep` leaves the
+temporary application in place and prints where, for when a failure needs looking at rather than reading about.
 
 The Go and Rust workflows use `--overlap-installs` to install the next fixture while the current build
 runs. Builds and their checks still run one at a time. By default, installs also run in sequence.
