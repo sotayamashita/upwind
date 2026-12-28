@@ -101,6 +101,8 @@ jobs:
     name: Lint (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      NODE_OPTIONS: --max-old-space-size=8192 --max-semi-space-size=32
     strategy:
       fail-fast: false
       matrix:
@@ -128,34 +130,28 @@ jobs:
       - name: Lint compiler and runtime
         if: ${{ matrix.group == 'compiler-runtime' }}
         run: |
-          xargs -P 2 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
+          pnpm exec xargs -P 2 -L 1 eslint --max-warnings 0 <<'EOF'
           packages/adapter --concurrency 2
           packages/runtime
           EOF
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint cache, local validation and core
         if: ${{ matrix.group == 'cache-local' }}
         # The stack suite alone takes as long to lint as the rest of local and cache together.
         run: |
-          xargs -P 3 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
+          pnpm exec xargs -P 3 -L 1 eslint --max-warnings 0 <<'EOF'
           packages/local/test/check.test.ts
           packages/cache packages/local --ignore-pattern packages/local/test/check.test.ts
           packages/core
           EOF
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
       - name: Lint all remaining files
         if: ${{ matrix.group == 'remaining' }}
         # Keep each TypeScript project in one process so workers don't all load its declarations.
         run: |
-          xargs -P 3 -L 1 pnpm exec eslint --max-warnings 0 <<'EOF'
+          pnpm exec xargs -P 3 -L 1 eslint --max-warnings 0 <<'EOF'
           packages/upwind
           packages/edge
           . --ignore-pattern 'packages/{adapter,runtime,cache,local,core,upwind,edge}/**'
           EOF
-        env:
-          NODE_OPTIONS: --max-old-space-size=8192
 
   lint:
     if: ${{ !cancelled() }}
