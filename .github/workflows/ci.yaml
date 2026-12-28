@@ -267,13 +267,18 @@ jobs:
       - if: matrix.shard == 1
         run: |
           # Avoid overlapping Rust watcher suites and leaving the Python server alone at the end.
-          xargs -P 2 -L 1 pnpm --filter <<'EOF'
+          xargs -P 3 -L 1 pnpm --filter <<'EOF'
           @stayingupwind/adapter exec vitest run --config vitest.config.mts --exclude test/python-server.test.ts --exclude 'test/rust-route-*.test.ts'
           @stayingupwind/adapter exec vitest run --config vitest.config.mts --maxWorkers 1 test/rust-route- test/python-server.test.ts
           @stayingupwind/cache exec vitest run --config vitest.native.config.mts
           EOF
       - if: matrix.shard == 2
-        run: pnpm test --project runtime --project upwind
+        # Only deploy suites can use tmpfs: try and star execute files from their temp directories.
+        run: |
+          xargs -P 2 -L 1 env <<'EOF'
+          TMPDIR=/dev/shm pnpm test --project runtime --project upwind --maxWorkers 1 test/deploy/
+          pnpm test --project runtime --project upwind --maxWorkers 4 --exclude 'test/deploy/**'
+          EOF
       - if: matrix.shard == 3
         run: pnpm --filter @stayingupwind/edge test --fsModuleCache
         env:
