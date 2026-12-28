@@ -263,7 +263,6 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm build
-      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/unit-bytecode" >> "$GITHUB_ENV"
       # Group by measured project time. The complementary selection includes new projects and runtime:workers.
       - if: matrix.shard == 1
         run: |
@@ -276,12 +275,14 @@ jobs:
       - if: matrix.shard == 2
         run: pnpm test --project runtime --project upwind
       - if: matrix.shard == 3
-        run: pnpm --filter @stayingupwind/edge test
+        run: pnpm --filter @stayingupwind/edge test --fsModuleCache
         env:
           # Each isolated Miniflare database waits for synchronous writes on startup.
           TMPDIR: /dev/shm
       - if: matrix.shard == 4
         working-directory: packages/local
+        env:
+          NODE_OPTIONS: --max-semi-space-size=64
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
           parts="a page's parts"
