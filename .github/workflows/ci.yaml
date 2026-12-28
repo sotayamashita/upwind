@@ -258,6 +258,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm build
+      - run: echo "NODE_COMPILE_CACHE=$RUNNER_TEMP/unit-bytecode" >> "$GITHUB_ENV"
       # Group by measured project time. The complementary selection includes new projects and runtime:workers.
       - if: matrix.shard == 1
         run: |
@@ -288,10 +289,10 @@ jobs:
       - if: matrix.shard == 5
         run: |
           # Keep Miniflare's synchronous database writes off disk without moving executable test fixtures to /dev/shm.
-          TMPDIR=/dev/shm pnpm test --project cache --maxWorkers 2 &
+          TMPDIR=/dev/shm pnpm test --project cache --maxWorkers 3 &
           cache=$!
           status=0
-          pnpm test --maxWorkers 3 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local' || status=$?
+          pnpm test --maxWorkers 2 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local' || status=$?
           wait "$cache" || status=$?
           exit "$status"
 
