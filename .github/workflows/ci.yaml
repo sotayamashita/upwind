@@ -34,8 +34,8 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Keep early slots for long builds. Release unit tests after lock verification, integrations
-  # after local contracts and short jobs after the website, even when those checks fail.
+  # Keep early slots for long builds. Release tests, integrations and OpenNext after lock verification,
+  # then shorter jobs after local contracts or the website, even when those checks fail.
   containers:
     needs: website
     if: ${{ !cancelled() }}
@@ -296,7 +296,7 @@ jobs:
           exit "$status"
 
   integration:
-    needs: check-contracts
+    needs: actions-lockfile
     if: ${{ !cancelled() }}
     name: Build integrations (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
@@ -621,6 +621,8 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-opennext:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
