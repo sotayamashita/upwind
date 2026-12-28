@@ -66,13 +66,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - &setup-pnpm
-        run: |
-          npm install --prefix "$RUNNER_TEMP/corepack" --ignore-scripts --no-audit --no-fund corepack@0.36.0
-          echo "$RUNNER_TEMP/corepack/node_modules/.bin" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       # First, because two packages are read through the `dist` they are built into rather than
       # through their sources — `@stayingupwind/sdk` and `@stayingupwind/auth`, both of which an
@@ -113,10 +110,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - *setup-pnpm
       # Local pulls in the adapter's native worker inputs, but its workflow fixture imports SDK source directly.
       - if: matrix.group != 'remaining'
         run: pnpm --filter @stayingupwind/local... --filter @stayingupwind/sdk install --frozen-lockfile
@@ -201,10 +198,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: package.json
-      - *setup-pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Typecheck and verify local runtime contracts
