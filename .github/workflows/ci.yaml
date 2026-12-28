@@ -71,13 +71,15 @@ jobs:
         with:
           node-version-file: package.json
       - run: pnpm install --frozen-lockfile
-      # First, because two packages are read through the `dist` they are built into rather than
-      # through their sources — `@stayingupwind/sdk` and `@stayingupwind/auth`, both of which an
-      # *application's* bundler reads, and neither of which can therefore name `src` in `exports`.
-      # A sibling that imports one of them resolves it to declarations that do not exist until this
-      # has run, so everything type-aware below has to come after it. `pnpm -r` builds in dependency
-      # order, and only packages that write artifacts have a `build`.
-      - run: pnpm build
+      # Only checks independent of the SDK and auth declarations can overlap their build.
+      - name: Build workspace and check source files
+        run: |
+          xargs -P 2 -L 1 pnpm <<'EOF'
+          build
+          format
+          check:agent-rules
+          check:vocabulary --format github
+          EOF
       # check-contracts already builds the same declarations. Keep its projects out of this pass.
       - name: Check workspace types and independent repository checks
         run: |
@@ -86,11 +88,8 @@ jobs:
           status=0
           xargs -P 2 -L 1 pnpm <<'EOF' || status=$?
           exec tsc --noEmit -p tsconfig.json
-          format
           knip
           check:patches
-          check:agent-rules
-          check:vocabulary --format github
           EOF
           wait "$types" || status=$?
           exit "$status"
