@@ -247,6 +247,11 @@ jobs:
         run: |
           pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... --filter @stayingupwind/deploy... install --frozen-lockfile
           pnpm --filter @stayingupwind/adapter build
+      # Vitest loads the SDK Workers config even when only runtime and upwind are selected.
+      - if: matrix.shard == 2
+        run: |
+          pnpm --filter upwind... --filter @stayingupwind/runtime... --filter @stayingupwind/sdk install --frozen-lockfile
+          pnpm --filter @stayingupwind/adapter build
       # Edge reads runtime sources directly, but doesn't need cache's adapter dev dependency and its Next.js versions.
       - if: matrix.shard == 3
         run: pnpm --filter @stayingupwind/edge... --filter @stayingupwind/deploy... --filter @stayingupwind/cache --filter @stayingupwind/runtime... install --frozen-lockfile
@@ -254,7 +259,7 @@ jobs:
         run: |
           pnpm --filter @stayingupwind/local... install --frozen-lockfile
           pnpm --filter @stayingupwind/adapter build
-      - if: matrix.shard != 1 && matrix.shard != 3 && matrix.shard != 4
+      - if: matrix.shard == 5
         run: |
           pnpm install --frozen-lockfile
           pnpm build
