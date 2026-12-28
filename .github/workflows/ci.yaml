@@ -628,8 +628,8 @@ jobs:
   # adapter's own command, through the relay, to an account held in memory, and taken down again —
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
-  deploy-tests-account:
-    needs: check-contracts
+  deploy-tests-opennext:
+    needs: actions-lockfile
     if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
@@ -639,12 +639,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [opennext, upwind, vinext]
-    env:
+        adapter: [opennext]
+    env: &account-env
       NEXT_TELEMETRY_DISABLED: '1'
       ACCOUNT_JOB: ${{ github.workspace }}/tools/deploy-tests/scripts/account-job.sh
       ADAPTER_TEST_ADAPTER: ${{ matrix.adapter }}
-    steps:
+    steps: &account-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -670,6 +670,21 @@ jobs:
       - run: >-
           pnpm check:deploy-tests-account --isolated
           --adapter "$ADAPTER_TEST_ADAPTER" --upwind /srv/deploy-tests/upwind
+
+  deploy-tests-account:
+    needs: check-contracts
+    if: ${{ !cancelled() }}
+    name: deploy-tests on an account (${{ matrix.adapter }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        adapter: [upwind, vinext]
+    env: *account-env
+    steps: *account-steps
 
   website:
     runs-on: ubuntu-latest
