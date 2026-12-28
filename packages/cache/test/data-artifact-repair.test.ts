@@ -5,7 +5,7 @@ import {
   deriveEntry,
   policyFromBuild,
 } from '@stayingupwind/core/cache';
-import { createId, fromBase64, toBase64 } from '@stayingupwind/core/util';
+import { createId, equalBytes, fromBase64, toBase64 } from '@stayingupwind/core/util';
 import {
   type DataSetRequest,
   gatewayScopePath,
@@ -221,13 +221,18 @@ async function breakValue(test: Fixture, entryId: string, fault: 'missing' | 'di
   return stateFor(test);
 }
 
-async function valueOf(test: Fixture, key: string): Promise<Uint8Array> {
+async function expectValue(test: Fixture, key: string): Promise<void> {
   const response = await test.client.getData({ key, kind: KIND });
   if (response === undefined) throw new Error('the fixture value was not projected');
-  if (response.value.kind === 'inline') return fromBase64(response.value.base64);
-  const bytes = await test.client.readArtifact(response.value.artifactId);
+  const bytes =
+    response.value.kind === 'inline'
+      ? fromBase64(response.value.base64)
+      : await test.client.readArtifact(response.value.artifactId);
   if (bytes === undefined) throw new Error('the referenced value was not readable');
-  return bytes;
+
+  // Deep equality enumerates every numeric property of the large reference values.
+  expect(bytes.constructor).toBe(Uint8Array);
+  expect(equalBytes(bytes, test.bytes)).toBe(true);
 }
 
 /** A legacy authority left a borrowed row when its last generation was archived. */
@@ -343,7 +348,8 @@ describe('a data upload replacing a known broken canonical artifact', () => {
         locations: [{ storage_ref: repaired.artifact.storage_ref }],
       });
       expect(repaired.artifact.storage_ref).not.toBe(before.artifact.storage_ref);
-      await expect(valueOf(given, 'fresh')).resolves.toStrictEqual(given.bytes);
+
+      await expectValue(given, 'fresh');
 
       const nextValue = toBase64(new Uint8Array([1]));
 
@@ -395,8 +401,9 @@ describe('a data upload replacing a known broken canonical artifact', () => {
         }),
       });
       expect(repaired.artifact.storage_ref).not.toBe(broken.artifact.storage_ref);
-      await expect(valueOf(test, 'first')).resolves.toStrictEqual(test.bytes);
-      await expect(valueOf(test, 'second')).resolves.toStrictEqual(test.bytes);
+
+      await expectValue(test, 'first');
+      await expectValue(test, 'second');
     },
     REPAIR_TEST_TIMEOUT_MS,
   );
@@ -421,7 +428,8 @@ describe('a data upload replacing a known broken canonical artifact', () => {
       expect(repaired.bodyBytes).toBe(broken.bodyBytes);
       expect(repaired.artifact.storage_ref).not.toBe(broken.artifact.storage_ref);
       expect(repaired.failed).toBe(false);
-      await expect(valueOf(test, 'value')).resolves.toStrictEqual(test.bytes);
+
+      await expectValue(test, 'value');
     },
     REPAIR_TEST_TIMEOUT_MS,
   );
@@ -464,7 +472,8 @@ describe('a data upload replacing a known broken canonical artifact', () => {
       await test.drain();
 
       await expect(stateFor(test)).resolves.toMatchObject({ failed: false });
-      await expect(valueOf(test, 'value')).resolves.toStrictEqual(test.bytes);
+
+      await expectValue(test, 'value');
     },
     REPAIR_TEST_TIMEOUT_MS,
   );
@@ -483,7 +492,8 @@ describe('a data upload replacing a known broken canonical artifact', () => {
     expect(repeated).toStrictEqual(first);
     expect(put).toHaveBeenCalledTimes(1);
     await expect(stateFor(test)).resolves.toStrictEqual(before);
-    await expect(valueOf(test, 'value')).resolves.toStrictEqual(test.bytes);
+
+    await expectValue(test, 'value');
   });
 
   it('does not adopt a superseded writer upload even when the canonical value failed', async () => {
