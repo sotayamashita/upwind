@@ -266,10 +266,11 @@ jobs:
       # Group by measured project time. The complementary selection includes new projects.
       - if: matrix.shard == 1
         run: |
-          # Avoid overlapping Rust watcher suites and leaving the Python server alone at the end.
+          # Keep Rust watchers serial while the Python server waits for its network timeouts.
           xargs -P 3 -L 1 pnpm --filter <<'EOF'
           @stayingupwind/adapter exec vitest run --config vitest.config.mts --exclude test/python-server.test.ts --exclude 'test/rust-route-*.test.ts'
-          @stayingupwind/adapter exec vitest run --config vitest.config.mts --maxWorkers 1 test/rust-route- test/python-server.test.ts
+          @stayingupwind/adapter exec vitest run --config vitest.config.mts --maxWorkers 1 test/rust-route-
+          @stayingupwind/adapter exec vitest run --config vitest.config.mts test/python-server.test.ts
           @stayingupwind/cache exec vitest run --config vitest.native.config.mts
           EOF
       - if: matrix.shard == 2
