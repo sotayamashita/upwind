@@ -281,8 +281,6 @@ jobs:
           TMPDIR: /dev/shm
       - if: matrix.shard == 4
         working-directory: packages/local
-        env:
-          NODE_OPTIONS: --max-semi-space-size=64
         # The middleware tests share a mutable server. Give each complementary group its own process.
         run: |
           parts="a page's parts"
