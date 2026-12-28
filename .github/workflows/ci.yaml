@@ -263,7 +263,7 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm build
-      # Group by measured project time. The complementary selection includes new projects and runtime:workers.
+      # Group by measured project time. The complementary selection includes new projects.
       - if: matrix.shard == 1
         run: |
           # Avoid overlapping Rust watcher suites and leaving the Python server alone at the end.
@@ -293,10 +293,10 @@ jobs:
       - if: matrix.shard == 5
         run: |
           # Keep Miniflare's synchronous database writes off disk without moving executable test fixtures to /dev/shm.
-          TMPDIR=/dev/shm pnpm test --project cache --maxWorkers 3 &
+          TMPDIR=/dev/shm pnpm test --project cache --project runtime:workers --maxWorkers 3 &
           cache=$!
           status=0
-          pnpm test --maxWorkers 2 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local' || status=$?
+          pnpm test --maxWorkers 2 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!runtime:workers' --project '!upwind' --project '!edge' --project '!local' || status=$?
           wait "$cache" || status=$?
           exit "$status"
 
