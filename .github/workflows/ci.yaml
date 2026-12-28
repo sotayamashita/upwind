@@ -625,8 +625,6 @@ jobs:
   # the relay and the hooks each as the user a job runs them as, once what the hooks' user can reach
   # has been tried.
   deploy-tests-opennext:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: deploy-tests on an account (${{ matrix.adapter }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
