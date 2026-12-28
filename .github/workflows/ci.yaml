@@ -34,7 +34,7 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Keep early slots for long builds. Release tests, integrations and OpenNext after lock verification,
+  # Keep early slots for long builds. Release integrations and OpenNext after lock verification,
   # then shorter jobs after local contracts or the website, even when those checks fail.
   containers:
     needs: website
@@ -226,8 +226,6 @@ jobs:
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
   unit-tests:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
