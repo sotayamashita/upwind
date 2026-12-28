@@ -88,7 +88,7 @@ describe('an EXIF whose directories point back at themselves', () => {
       const source = jpegWith(JPEG, ahead, segments.source);
       const rebuilt = jpegWith(JPEG, ahead, segments.rebuilt);
 
-      await expect(sanitized(source)).resolves.toStrictEqual(rebuilt);
+      expect((await sanitized(source)).equals(rebuilt)).toBe(true);
     }
   });
 
@@ -134,7 +134,7 @@ describe('the EXIF item of an AVIF', () => {
       const result = await sanitized(source);
 
       expect(result.toString('latin1', 4, 8)).toBe('\0\0\0\0');
-      expect(result.subarray(8)).toStrictEqual(source.subarray(8));
+      expect(result.subarray(8).equals(source.subarray(8))).toBe(true);
     }
   });
 });
