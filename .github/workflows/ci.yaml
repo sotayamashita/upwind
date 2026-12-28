@@ -34,7 +34,7 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Keep early slots for long builds. Release integrations and OpenNext after lock verification,
+  # Keep early slots for long builds. Release tests, integrations and OpenNext after lock verification,
   # then shorter jobs after local contracts or the website, even when those checks fail.
   containers:
     needs: website
@@ -225,16 +225,17 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
-  # Starting all five shards immediately can starve local contracts and its dependent checks.
-  unit-tests-early:
+  unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [2, 5]
-    steps: &unit-steps
+        shard: [1, 2, 3, 4, 5]
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -293,18 +294,6 @@ jobs:
           pnpm test --maxWorkers 3 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!upwind' --project '!edge' --project '!local' || status=$?
           wait "$cache" || status=$?
           exit "$status"
-
-  unit-tests:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
-    name: Unit tests (${{ matrix.shard }}/5)
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: [1, 3, 4]
-    steps: *unit-steps
 
   integration:
     needs: actions-lockfile
@@ -376,7 +365,7 @@ jobs:
 
   test:
     if: ${{ !cancelled() }}
-    needs: [unit-tests-early, unit-tests, integration]
+    needs: [unit-tests, integration]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
