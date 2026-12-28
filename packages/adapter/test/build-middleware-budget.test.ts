@@ -70,9 +70,9 @@ describe('build matching against pinned Next middleware grammar', () => {
       if (emitted === undefined) throw new Error('Next emitted no matcher');
       // eslint-disable-next-line security/detect-non-literal-regexp, require-unicode-regexp -- Next's own emitted expression is the differential oracle.
       const native = new RegExp(emitted, 'i');
+      const patterns = new BuildPatternBudget();
       for (const path of PATHS) {
         const value = `${config.basePath ?? ''}${path}`;
-        const patterns = new BuildPatternBudget();
 
         expect(patterns.test(emitted, 'i', value), `${source}: ${JSON.stringify(value)}`).toBe(
           native.test(value),
