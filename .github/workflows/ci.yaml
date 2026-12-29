@@ -37,7 +37,7 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Keep early slots for long builds. Release the other unit tests and integrations after lock verification,
+  # Keep early slots for long builds. Release the remaining tests, integrations and OpenNext after lock verification,
   # then shorter jobs after local contracts or the website, even when those checks fail.
   containers:
     needs: website
@@ -204,7 +204,7 @@ jobs:
   check:
     if: ${{ !cancelled() }}
     needs: [actions-lockfile, check-static, lint, check-contracts, deploy-hook-contracts]
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
@@ -236,17 +236,15 @@ jobs:
           test/check.test.ts -t "^(?![\s\S]*a page)"
           EOF
 
-  unit-tests:
-    needs: actions-lockfile
-    if: ${{ !cancelled() }}
+  unit-tests-early:
     name: Unit tests (${{ matrix.shard }}/5)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 5]
-    steps:
+        shard: [1, 5]
+    steps: &unit-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -297,6 +295,18 @@ jobs:
           pnpm test --maxWorkers 2 --project '!cache' --project '!adapter' --project '!native-cache' --project '!runtime' --project '!runtime:workers' --project '!upwind' --project '!edge' --project '!local' || status=$?
           wait "$cache" || status=$?
           exit "$status"
+
+  unit-tests:
+    needs: actions-lockfile
+    if: ${{ !cancelled() }}
+    name: Unit tests (${{ matrix.shard }}/5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [2, 3]
+    steps: *unit-steps
 
   integration:
     needs: actions-lockfile
@@ -367,8 +377,8 @@ jobs:
 
   test:
     if: ${{ !cancelled() }}
-    needs: [unit-tests-local, unit-tests, integration]
-    runs-on: ubuntu-slim
+    needs: [unit-tests-local, unit-tests-early, unit-tests, integration]
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
