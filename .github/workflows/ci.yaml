@@ -573,9 +573,16 @@ jobs:
     env:
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      # Preview packs the working tree without Git history. Use the tested merge SHA even on reruns.
+      - name: Download preview sources
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          archive="$RUNNER_TEMP/preview.tar.gz"
+          curl -fsSL --connect-timeout 5 --max-time 20 --retry 2 \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o "$archive"
+          tar -xzf "$archive" --strip-components=1
       - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       # The adapter and CLI rebuild their published outputs in prepack.
       - run: pnpm --filter upwind... --filter @stayingupwind/adapter... --filter @stayingupwind/runtime... install --frozen-lockfile
