@@ -30,3 +30,5 @@ tar -xzf node.tgz --strip-components=1
 wait "$pnpm_download"
 tar -xzf pnpm.tgz -C bin --strip-components=1 package/pnpm
 echo "$tools/bin" >> "$GITHUB_PATH"
+# Isolated native addon installs invoke node-gyp directly, outside npm's lifecycle PATH.
+echo "$tools/lib/node_modules/npm/bin/node-gyp-bin" >> "$GITHUB_PATH"
