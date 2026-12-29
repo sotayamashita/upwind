@@ -200,10 +200,10 @@ jobs:
           # Persistence checks reload the same modules in fresh Node processes.
           NODE_COMPILE_CACHE: ${{ runner.temp }}/runtime-bytecode
 
-  # Preserve the existing check name and require success from every independent gate.
+  # Both required names can check the same matrix result without waiting for each other.
   check:
     if: ${{ !cancelled() }}
-    needs: [actions-lockfile, check-static, lint, check-contracts, deploy-hook-contracts]
+    needs: [actions-lockfile, check-static, lint-shards, check-contracts, deploy-hook-contracts]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
