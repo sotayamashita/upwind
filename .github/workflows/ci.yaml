@@ -37,7 +37,7 @@ jobs:
       - run: gh extension install github/gh-actions-lock --pin v0.4.1
       - run: gh actions-lock --verify
 
-  # Keep early slots for long builds. Release tests, integrations and OpenNext after lock verification,
+  # Keep early slots for long builds. Release the other unit tests and integrations after lock verification,
   # then shorter jobs after local contracts or the website, even when those checks fail.
   containers:
     needs: website
@@ -213,6 +213,29 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"
 
+  unit-tests-local:
+    name: Unit tests (4/5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
+      - run: |
+          pnpm --filter @stayingupwind/local... install --frozen-lockfile
+          pnpm --filter @stayingupwind/adapter build
+      - working-directory: packages/local
+        # The middleware tests share a mutable server. Give each complementary group its own process.
+        run: |
+          parts="a page's parts"
+          xargs -P 4 -L 1 pnpm test <<EOF
+          --exclude test/check.test.ts --maxWorkers 1
+          test/check.test.ts -t "$parts"
+          test/check.test.ts -t "^(?![\s\S]*$parts)[\s\S]*a page"
+          test/check.test.ts -t "^(?![\s\S]*a page)"
+          EOF
+
   unit-tests:
     needs: actions-lockfile
     if: ${{ !cancelled() }}
@@ -222,7 +245,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5]
+        shard: [1, 2, 3, 5]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -240,10 +263,6 @@ jobs:
       # Edge reads runtime sources directly, but doesn't need cache's adapter dev dependency and its Next.js versions.
       - if: matrix.shard == 3
         run: pnpm --filter @stayingupwind/edge... --filter @stayingupwind/deploy... --filter @stayingupwind/cache --filter @stayingupwind/runtime... install --frozen-lockfile
-      - if: matrix.shard == 4
-        run: |
-          pnpm --filter @stayingupwind/local... install --frozen-lockfile
-          pnpm --filter @stayingupwind/adapter build
       - if: matrix.shard == 5
         run: |
           pnpm install --frozen-lockfile
@@ -269,17 +288,6 @@ jobs:
         env:
           # Each isolated Miniflare database waits for synchronous writes on startup.
           TMPDIR: /dev/shm
-      - if: matrix.shard == 4
-        working-directory: packages/local
-        # The middleware tests share a mutable server. Give each complementary group its own process.
-        run: |
-          parts="a page's parts"
-          xargs -P 4 -L 1 pnpm test <<EOF
-          --exclude test/check.test.ts --maxWorkers 1
-          test/check.test.ts -t "$parts"
-          test/check.test.ts -t "^(?![\s\S]*$parts)[\s\S]*a page"
-          test/check.test.ts -t "^(?![\s\S]*a page)"
-          EOF
       - if: matrix.shard == 5
         run: |
           # Keep Miniflare's synchronous database writes off disk without moving executable test fixtures to /dev/shm.
@@ -359,7 +367,7 @@ jobs:
 
   test:
     if: ${{ !cancelled() }}
-    needs: [unit-tests, integration]
+    needs: [unit-tests-local, unit-tests, integration]
     runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
