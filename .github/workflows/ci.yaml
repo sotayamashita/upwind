@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Let checkout retry stalled fetches before they hold a runner for minutes.
-  GIT_HTTP_LOW_SPEED_LIMIT: '1024'
+  # A shallow fetch can trickle for over 90s without stalling completely. Let checkout retry it.
+  GIT_HTTP_LOW_SPEED_LIMIT: '524288'
   GIT_HTTP_LOW_SPEED_TIME: '10'
   # Nothing this repository's CI runs is anyone using upwind: a built or packed `upwind` or
   # `create-upwind` reports no telemetry from here (`docs/telemetry.md`).
