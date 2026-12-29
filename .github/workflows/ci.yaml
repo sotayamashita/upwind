@@ -243,7 +243,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 5]
+        shard: [1, 2, 5]
     steps: &unit-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -305,7 +305,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [2, 3]
+        shard: [3]
     steps: *unit-steps
 
   integration:
@@ -378,7 +378,7 @@ jobs:
   test:
     if: ${{ !cancelled() }}
     needs: [unit-tests-local, unit-tests-early, unit-tests, integration]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-slim
     timeout-minutes: 5
     permissions: {}
     steps:
