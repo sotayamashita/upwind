@@ -141,8 +141,16 @@ if (args[0] === 'install') {
 }
 
 function git(dir: string, ...args: readonly string[]): string {
-  const who = ['-c', 'user.name=t', '-c', 'user.email=t@example.com'];
-  return execFileSync('git', [...who, ...args], { cwd: dir, encoding: 'utf8' });
+  // treeOf reads .git too, so background maintenance must not remove a lock during the snapshot.
+  const config = [
+    '-c',
+    'user.name=t',
+    '-c',
+    'user.email=t@example.com',
+    '-c',
+    'maintenance.auto=false',
+  ];
+  return execFileSync('git', [...config, ...args], { cwd: dir, encoding: 'utf8' });
 }
 
 /** The fixture as a repository with one commit of it. */
