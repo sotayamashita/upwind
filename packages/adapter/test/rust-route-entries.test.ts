@@ -241,7 +241,7 @@ describe('rust App Router entries', () => {
           async () => {
             await expect(readFile(entry, 'utf8')).resolves.toContain('function PATCH(');
           },
-          { timeout: 3_000 },
+          { timeout: 3000 },
         );
         await writeFile(dependency, 'POST');
         await vi.waitFor(async () => {
