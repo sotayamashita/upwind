@@ -6,6 +6,7 @@ on:
       - 'packages/**'
       - 'fixtures/next-native/**'
       - 'pnpm-lock.yaml'
+      - '.github/scripts/setup-linux.sh'
       - '.github/workflows/native-runtime.yaml'
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - 'packages/**'
       - 'fixtures/next-native/**'
       - 'pnpm-lock.yaml'
+      - '.github/scripts/setup-linux.sh'
       - '.github/workflows/native-runtime.yaml'
 
 permissions:
@@ -32,7 +34,7 @@ jobs:
     name: Native transport (${{ matrix.os }}, Node ${{ matrix.node }})
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         os: [windows-latest, ubuntu-latest]
         node: [24.24.0, 26.15.1]
@@ -40,11 +42,17 @@ jobs:
     timeout-minutes: ${{ matrix.os == 'ubuntu-latest' && 30 || 10 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - if: runner.os == 'Linux'
+        run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh" "$NODE_VERSION"
+        env:
+          NODE_VERSION: ${{ matrix.node }}
+      - if: runner.os == 'Windows'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
       # The Windows image already owns yarn.cmd in the global npm prefix.
-      - shell: bash
+      - if: runner.os == 'Windows'
+        shell: bash
         run: |
           npm install --prefix "$RUNNER_TEMP/corepack" --ignore-scripts --no-audit --no-fund corepack@0.36.0
           echo "$RUNNER_TEMP/corepack/node_modules/.bin" >> "$GITHUB_PATH"
