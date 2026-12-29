@@ -236,9 +236,13 @@ describe('rust App Router entries', () => {
         await expect(readFile(entry, 'utf8')).resolves.toContain('missing dependency');
 
         await writeFile(dependency, 'GET');
-        await vi.waitFor(async () => {
-          await expect(readFile(entry, 'utf8')).resolves.toContain('function PATCH(');
-        });
+        // Recovery spans two builds, including the deliberate pause in the first one.
+        await vi.waitFor(
+          async () => {
+            await expect(readFile(entry, 'utf8')).resolves.toContain('function PATCH(');
+          },
+          { timeout: 3_000 },
+        );
         await writeFile(dependency, 'POST');
         await vi.waitFor(async () => {
           await expect(readFile(entry, 'utf8')).resolves.toContain('function POST(');
