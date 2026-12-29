@@ -46,10 +46,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - run: pnpm install --frozen-lockfile
       - name: Start a real image through the local native namespace
         run: pnpm exec vitest run --project upwind packages/upwind/test/local-container-runtime.test.ts
@@ -66,10 +63,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - run: pnpm install --frozen-lockfile
       # Only checks independent of the SDK and auth declarations can overlap their build.
       - name: Build workspace and check source files
@@ -111,10 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       # Local pulls in the adapter's native worker inputs, but its workflow fixture imports SDK source directly.
       - if: matrix.group != 'remaining'
         run: pnpm --filter @stayingupwind/local... --filter @stayingupwind/sdk install --frozen-lockfile
@@ -175,10 +166,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       # The mock application resolves Next from the adapter's development dependencies.
       - run: pnpm --filter @upwind-tools/deploy-tests... --filter @stayingupwind/adapter install --frozen-lockfile
       - run: |
@@ -193,10 +181,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
       - name: Typecheck and verify local runtime contracts
@@ -239,10 +224,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - if: matrix.shard == 1
         run: |
           pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... --filter @stayingupwind/deploy... install --frozen-lockfile
@@ -319,10 +301,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: ${{ matrix.node }}
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh" "$NODE_VERSION"
+        env:
+          NODE_VERSION: ${{ matrix.node }}
       - run: pnpm install --frozen-lockfile
       - name: Base64 encoding and error contracts on both Node releases
         run: pnpm --filter @stayingupwind/core exec vitest run --config vitest.config.mts test/bytes.test.ts
@@ -402,10 +383,7 @@ jobs:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - name: Record the exact SDK baseline checkout
         env:
           UPWIND_MATRIX_PROOF_DIR: ${{ runner.temp }}/twoslash-proof
@@ -451,10 +429,7 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - name: Record the exact SDK checkout
         env:
           UPWIND_MATRIX_PROOF_DIR: ${{ runner.temp }}/large-prerender-proof
@@ -496,10 +471,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @stayingupwind/adapter build
       - name: Node handler lifetime after completed GET responses
@@ -541,10 +513,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - name: Install the workspace and the independent fixture
         run: |
           (cd fixtures/next-local && npm install --no-audit --no-fund) &
@@ -583,10 +552,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       # The adapter and CLI rebuild their published outputs in prepack.
       - run: pnpm --filter upwind... --filter @stayingupwind/adapter... --filter @stayingupwind/runtime... install --frozen-lockfile
       # Checked once, then served, asked and stopped.
@@ -614,10 +580,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       - run: pnpm --filter @upwind-tools/deploy-tests... --filter upwind... install --frozen-lockfile
       # `dist`, because that is the adapter the hook names, as a release hands it to a project.
       - run: pnpm --filter @stayingupwind/adapter build
@@ -795,10 +758,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: package.json
+      - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh"
       # Audit reads each lockfile directly. Still reject manifests that have drifted from it.
       - run: pnpm install --lockfile-only --frozen-lockfile --ignore-scripts
       - run: pnpm audit --audit-level low
