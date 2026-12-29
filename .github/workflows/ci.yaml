@@ -325,7 +325,10 @@ jobs:
       - run: bash "$GITHUB_WORKSPACE/.github/scripts/setup-linux.sh" "$NODE_VERSION"
         env:
           NODE_VERSION: ${{ matrix.node }}
-      - run: pnpm install --frozen-lockfile
+      - run: >-
+          pnpm --filter @upwind-tools/next-matrix... --filter ./packages/upwind...
+          --filter create-upwind... --filter @stayingupwind/sdk... --filter @stayingupwind/adapter...
+          install --frozen-lockfile
       - name: Base64 encoding and error contracts on both Node releases
         run: pnpm --filter @stayingupwind/core exec vitest run --config vitest.config.mts test/bytes.test.ts
       # Packing builds adapter and upwind via prepack. The WebSocket fixture also reads the built SDK.
@@ -378,7 +381,7 @@ jobs:
   test:
     if: ${{ !cancelled() }}
     needs: [unit-tests-local, unit-tests-early, unit-tests, integration]
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
     steps:
