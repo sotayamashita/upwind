@@ -72,9 +72,18 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
+      - name: Build the adapter and prerequisites for the selected checks
         id: build
+        run: |
+          if [[ "$RELEASE_INDEPENDENT" == 'true' ]]; then
+            pnpm install --frozen-lockfile
+            pnpm build
+          else
+            # The adapter bundles cache and deploy sources via relative imports outside its dependency graph.
+            pnpm --filter @stayingupwind/adapter... --filter @stayingupwind/cache... \
+              --filter @stayingupwind/deploy... install --prod --frozen-lockfile
+            pnpm --filter @stayingupwind/adapter build
+          fi
       - name: Create an isolated artifact mount
         run: sudo install -d -m 0777 /bundle
       - name: Compile, package and invoke a real native addon
