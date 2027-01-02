@@ -219,7 +219,7 @@ git worktree add ../my-app-login -b fix-login
 :::prompt{title="複数のエージェントが同時に作業できるようにする" description="Upwind プロジェクトのコーディングエージェントに貼り付けてください。新しい worktree が別のチェックアウトの結果から始まるように設定し、後から来るエージェント向けのルールを書き、1 つ試します。"}
 この Upwind プロジェクトで、複数のコーディングエージェントがそれぞれの Git worktree で同時に作業できるようにしてください。https://upwind.surf/docs/get-started/agents.ja.md の「複数のエージェントを同時に動かす」に従ってください。
 
-1. `.gitignore` に `.next`、`.arkor`、`.upwind`、`.env*.local` があるか確認し、なければ追加してください。
+1. `.gitignore` に `.next` と `.env*.local` があるか確認し、なければ追加してください。`.arkor/` や `.upwind/` があれば、中身が Git の管理対象から外れていることも確認してください。
 2. このマシンにあるこのリポジトリーのチェックアウトに、知らない人からのプルリクエストなど、信頼できないコードを含むものがあるか、私に確認してください。なければ、プロジェクトの Next.js が 16.3 以降の場合に限り、`next.config` の `experimental` に `turbopackSeedCacheFromWorktree: true` を追加してください。既存の設定は残し、このファイルのほかの部分は変更しないでください。
 3. `AGENTS.md` に「Worktrees」という見出しのセクションを追加してください。`<!-- BEGIN:… -->` と `<!-- END:… -->` で囲まれたブロックの外側に書いてください。内容は次のとおりです。自分専用の worktree で作業する（`git worktree add ../<project>-<branch> -b <branch>`）。パッケージは、このプロジェクトで使っているパッケージマネージャーでそこにインストールする。`.env.local` は開発用の値だけをコピーし、本番環境の秘密の値は入れない。開発サーバーのアドレスは、出力か `/__upwind` から読み取る。1 つの worktree で同時に動かすビルドは 1 つにする。ブランチをプッシュしたら worktree を削除する。
 4. 実際に試してください。ここで `build` スクリプトを実行し、worktree を作り、そこでパッケージをインストールして `build` スクリプトを実行し、かかった時間を比べてください。終わったら、その worktree とブランチを削除してください。

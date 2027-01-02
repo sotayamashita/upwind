@@ -147,7 +147,9 @@ export default config;
 
 この設定はすべてのビルドに `adapterPath` を指定します。同じプロジェクトを Vercel にもデプロイする場合は、[Vercel 以外でのみ指定してください](/docs/deploy/vercel)。
 
-`.gitignore` の対象は `/node_modules`、Yarn と PnP のファイル、`/.next/`、`/out/`、`/.arkor/`（デプロイ用バンドル）、`/.upwind/`（ローカルストレージと開発用認証キー）、`.env*`、`*.pem`、デバッグログ、`*.tsbuildinfo`、`next-env.d.ts` です。さらに、Upwind のアダプターが `route.rs` ファイルから生成する Next.js ルートのエントリー `route.upwind-rust.js` も無視します。
+`.gitignore` の対象は `/node_modules`、Yarn と PnP のファイル、`/.next/`、`/out/`、`.env*`、`*.pem`、デバッグログ、`*.tsbuildinfo`、`next-env.d.ts` です。さらに、Upwind のアダプターが `route.rs` ファイルから生成する Next.js ルートのエントリー `route.upwind-rust.js` も無視します。
+
+**次のリリースから。** テンプレートから `.arkor/` と `.upwind/` の除外規則がなくなり、Upwind が各ディレクトリー内に `.gitignore` を作成します。
 
 ### `package.json`
 

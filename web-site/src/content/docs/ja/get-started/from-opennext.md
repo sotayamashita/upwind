@@ -46,7 +46,7 @@ npx upwind@latest migrate --dry-run
    npx upwind@latest migrate --apply
    ```
 
-   `package.json`、安全に変更できる場合の `next.config`、`.gitignore` を編集します。その後、パッケージマネージャーでインストールしてください。
+   `package.json`、安全に変更できる場合の `next.config` を編集します。その後、パッケージマネージャーでインストールしてください。
 
 3. 使うストアを設定する
 

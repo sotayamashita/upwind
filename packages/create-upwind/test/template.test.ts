@@ -79,3 +79,15 @@ describe('the starter page', () => {
     expect(hrefsOf(await renderedUnder('production'))).toStrictEqual(['https://upwind.surf/docs']);
   });
 });
+
+describe('the starter .gitignore', () => {
+  it('leaves Upwind output to the directories that own it', async () => {
+    const rules = await readFile(
+      path.join(import.meta.dirname, '../templates/default/gitignore'),
+      'utf8',
+    );
+    expect(rules).toContain('/.next/');
+    expect(rules).not.toContain('.arkor/');
+    expect(rules).not.toContain('.upwind/');
+  });
+});

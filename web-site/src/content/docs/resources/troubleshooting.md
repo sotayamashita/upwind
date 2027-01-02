@@ -306,7 +306,7 @@ upwind: could not start this project's local storage (<first line of the error>)
 **Fix.** Fix what the error names. The dev server keeps serving; only storage is missing. If `.upwind/` is damaged and the data does not matter, deleting it starts you over with empty storage.
 
 :::caution
-`.upwind/` holds your local database, KV and blobs. Deleting it deletes that data. A project made by `create-upwind` lists it in `.gitignore`, so nothing in your repository brings it back.
+`.upwind/` holds your local database, KV and blobs. Deleting it deletes that data. Git ignores the contents by default, so nothing in your repository brings it back.
 :::
 
 ### `db` found no storage published in this run

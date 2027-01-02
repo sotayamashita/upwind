@@ -165,8 +165,8 @@ Upwind の導入で追加・変更するのは開発依存関係 2 つ、スク�
 - **アダプター** — `@stayingupwind/adapter` のことです。`next build` の際、Next.js が Adapter API を通じて読み込むモジュールです。デプロイ用バンドルを書き出し、それを配信する Function をビルドします。`next.config` の `adapterPath` または環境変数 `NEXT_ADAPTER_PATH` で指定します。`upwind build` と `upwind dev` は環境変数を使います。[アダプターリファレンス](/docs/reference/adapter)
 - **Adapter API** — デプロイ用アダプター向けの Next.js 公式インターフェースです。16.2 で安定版になりました。アダプターは設定を変更でき（`modifyConfig`）、ビルド完了時にすべての出力を受け取ります（`onBuildComplete`）。Upwind が使うのはこの API と、[`packages/adapter/src/patches/`](https://github.com/arkorlab/upwind/blob/main/packages/adapter/src/patches/index.ts) にある Next.js の出力に対するパッチだけです。
 - **デプロイ用バンドル** — ホストがアプリの 1 回分のビルドを配信するのに必要なものすべてです。アダプターが `.arkor/` に書き出します。マニフェスト `bundle.json` には `@stayingupwind/core` で定義された独自のスキーマとバージョンがあります。[ビルド出力](/docs/concepts/build-output)
-- **`.arkor/`** — `.next/` と同じ階層にあるデプロイ用バンドルの出力先です。`bundle.json`、`dependencies.json`（各 Function に含めるものとインポートするものの確認用）、`blobs/` が入ります。ビルドの最初に空にするため、常に最新のビルドだけが残ります。`.gitignore` に追加してください。
-- **`.upwind/`** — プロジェクトのローカルストレージ（`upwind dev` と `upwind build` がバインドする D1、KV、R2 のデータ）と、開発用の認証シークレットなどのファイルを手元に保存する場所です。デプロイ先からは参照されません。削除すれば空の状態から始められます。`.gitignore` に追加してください。
+- **`.arkor/`** — `.next/` と同じ階層にあるデプロイ用バンドルの出力先です。`bundle.json`、`dependencies.json`（各 Function に含めるものとインポートするものの確認用）、`blobs/` が入ります。ビルドの最初に空にするため、常に最新のビルドだけが残ります。Git の管理対象から外してください。
+- **`.upwind/`** — プロジェクトのローカルストレージ（`upwind dev` と `upwind build` がバインドする D1、KV、R2 のデータ）と、開発用の認証シークレットなどのファイルを手元に保存する場所です。デプロイ先からは参照されません。削除すれば空の状態から始められます。Git の管理対象から外してください。
 - **Blob** — バンドル内の 1 ファイルです。静的ファイル、プリレンダリング済みのページやシェル、Function のコードを、内容の SHA-256 を名前として `.arkor/blobs/` 以下に保存します。内容が変わらなければビルド間で名前が変わらず、ホストは再アップロードを省けます。
 - **プリレンダリング結果、シェル** — `next build` があらかじめレンダリングしたページ、またはその一部です。Partial Prerendering では、ページの静的部分を**シェル**と呼びます。エッジがストレージからシェルをすぐに送り、Function は動的部分だけをストリーミングします。
 - **Function** — リクエストごとに動くサーバーコードの実行単位です。アダプターが `@stayingupwind/runtime` とアプリのサーバーバンドルからビルドします。必ず `app` Function があり、`proxy.ts` または `middleware.ts` があるプロジェクトでは `middleware` Function も生成されます。[大きなアプリ](/docs/develop/large-apps)では `app` Function が複数になることもあります。Cloudflare では各 Function が 1 つの Worker です。

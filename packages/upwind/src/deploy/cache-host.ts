@@ -2,6 +2,7 @@ import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
+import { prepareLocalStorage } from '../resources/prepare-storage.ts';
 import { type CacheHostSource, sha256Of } from './shipped.ts';
 
 /**
@@ -41,6 +42,7 @@ export async function cacheHostModuleFor(
   }
   const require = createRequire(adapterPath);
   const file = path.join(projectDir, CACHE_HOST_FILE);
+  await prepareLocalStorage(path.join(projectDir, '.upwind'));
   await mkdir(path.dirname(file), { recursive: true });
   const directory = await realpath(path.dirname(file));
   const unresolved: string[] = [];

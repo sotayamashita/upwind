@@ -244,7 +244,7 @@ Under a plain `next dev`, nothing is reserved.
 
 `upwind dev` starts the project's storage before Next.js: a D1 database, a KV namespace and an R2 bucket, run locally on Miniflare (the runtime a Cloudflare deployment uses), and published to your code through `@stayingupwind/sdk`. Their names are `UPWIND_D1`, `UPWIND_KV` and `UPWIND_R2`. Where your configuration file names stores of its own, those are bound in their place, and a change to the file restarts the server. [Storage](/docs/storage/overview) covers how to read and write them.
 
-Everything is kept in `.upwind/`, in the project directory. It is local data: no build or deployment reads it, and it belongs in `.gitignore` (a `create-upwind` app already has it there).
+Everything lives in `.upwind/` in the project directory. Keep this local data out of Git. No build or deployment reads it.
 
 | Path                       | What it holds                                                                                                                 |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |

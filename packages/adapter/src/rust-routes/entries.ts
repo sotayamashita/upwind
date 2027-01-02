@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { jsLiteral } from '../codegen.ts';
 import { isUnder } from '../fs.ts';
+import { prepareOutputDirectory } from '../own-directories.ts';
 import {
   ChangedRustRouteError,
   type EntryVersion,
@@ -445,6 +446,7 @@ async function prepareOnce(
   const existingCache =
     (await cacheDirectory(path.dirname(cache), required)) &&
     (await cacheDirectory(cache, required));
+  if (required) await prepareOutputDirectory(path.dirname(cache));
   if (required && !existingCache) await mkdir(cache, { recursive: true });
   const reuse = refreshFor(discovery, refresh, existingCache);
   for (const route of routes) {

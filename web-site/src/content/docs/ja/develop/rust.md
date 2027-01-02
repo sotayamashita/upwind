@@ -51,7 +51,7 @@ cargo install --locked --version 0.2.130 wasm-bindgen-cli
    ```
 
 4. 同じディレクトリーにほかの `route.*`、`page.*`、`route.go` がなく、`next.config` に `pageExtensions` が設定されている場合は `rs` が含まれていないことを確認してください。
-5. `.gitignore` に `.upwind/`、`route.upwind-rust.js`、`!route.upwind-rust.js/` の 3 行がなければ末尾に追加してください。
+5. `.gitignore` に `route.upwind-rust.js` と `!route.upwind-rust.js/` がなければ末尾に追加してください。
 6. プロジェクトの dev スクリプトをバックグラウンドで起動し、サーバーが応答するまで待ってください。`/api/hello/Ada` にリクエストを送り（`basePath` があればその後に続けます）、ボディーが `Hello, Ada!` であることを確認して、開発サーバーを止めてください。
 7. プロジェクトのビルドスクリプトを実行し、`.arkor/bundle.json` に `pathname` が `/api/hello/[name]` で終わり `"sourceLanguage": "rust"` を持つエントリーポイントがあることを確認してください。
 
@@ -90,12 +90,11 @@ cargo install --locked --version 0.2.130 wasm-bindgen-cli
 3. 生成ファイルを Git の管理対象から外す
 
    ```gitignore title=".gitignore"
-   .upwind/
    route.upwind-rust.js
    !route.upwind-rust.js/
    ```
 
-   1 行目でコンパイル済みモジュールと Cargo のキャッシュを、2 行目で各 `route.rs` の隣に生成されるラッパーを除外します。3 行目は App Router にたまたま `route.upwind-rust.js` という名前の _ディレクトリー_ があった場合に、そのディレクトリーを引き続きバージョン管理するための指定です。
+   1 行目で各 `route.rs` の隣に生成されるラッパーを除外します。2 行目は同名のディレクトリーを引き続きバージョン管理するための指定です。次のリリースから、Upwind がコンパイル済みモジュールと Cargo のキャッシュを `.upwind/.gitignore` で除外します。
 
 4. 実行する
 

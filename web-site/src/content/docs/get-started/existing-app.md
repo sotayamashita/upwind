@@ -4,7 +4,7 @@ sidebar: Existing app
 description: Install the CLI and the adapter, point two scripts and one line of `next.config` at them, and check that `next build` writes the deployment bundle — without changing a page.
 ---
 
-This guide adds Upwind to a Next.js app you already have: two dev dependencies, two scripts, one line of `next.config` and two lines of `.gitignore`. No page, route or component changes. When you are done, `upwind dev` serves your app behind the front door, and every build — `upwind build`, or a plain `next build` from CI — writes the deployment bundle `.arkor/`. To start from nothing instead, see the [Quick start](/docs/get-started/quick-start).
+This guide adds Upwind to a Next.js app you already have: two dev dependencies, two scripts and one line of `next.config`. No page, route or component changes. When you are done, `upwind dev` serves your app behind the front door, and every build — `upwind build`, or a plain `next build` from CI — writes the deployment bundle `.arkor/`. To start from nothing instead, see the [Quick start](/docs/get-started/quick-start).
 
 Already set up? [Check the dev server and the build](#check-that-it-works). If you only ran `upwind try`, it changed just the temporary copy.
 
@@ -40,12 +40,7 @@ This is all that `upwind migrate` changed in a small app. **To leave, take the s
  };
 ```
 
-```diff title=".gitignore"
-+# the deployment bundle a build writes
-+/.arkor/
-+# this machine's own copy of the project's storage
-+/.upwind/
-```
+**Next release.** Upwind writes a `.gitignore` inside `.arkor/` and `.upwind/` as it creates them. Earlier versions of `upwind migrate` add both directories to your project’s `.gitignore`.
 
 |                                         | Moving in                                                           | Moving out                                                                          |
 | --------------------------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
@@ -118,7 +113,7 @@ It changes only these, and leaves everything else as it was, comments and format
 
 - `package.json`: `upwind` and `@stayingupwind/adapter` at the CLI's exact version, and `next dev` and `next build` in the `dev` and `build` scripts. A script with a flag that `upwind` does not take, a wrapper (`dotenv -- next dev`) or a second command is left as it is, with the step to take.
 - `next.config.*`: the `adapterPath` line from [Configure `next.config`](#configure-nextconfig), where the config is one object it can find at the top of the file: `export default { … }`, `module.exports = { … }`, or a `const` declared as one and exported. A config wrapped by another function, a computed config, or one that spreads another object into itself (whose own `adapterPath` would win), is left with the line to add, and so is one with settings on the same line as its `{`. The Workflow SDK's `withWorkflow(…)` is an exception. Upwind adds the line inside it. With `vercel.json` or `.vercel/` present, it is never added, so Vercel keeps building its own way. Where it is added, it names the adapter only while `VERCEL` is unset, as in [Deploy on Vercel too](#deploy-on-vercel-too): a project whose Vercel settings are all in the dashboard has neither file.
-- `.gitignore`: `/.arkor/` and `/.upwind/`.
+- **Next release.** For a build in a subdirectory such as `site`, migration adds only `/site/.next/` to the package’s `.gitignore`. Existing rules stay in place.
 
 It does not upgrade Next.js or Node.js. On a version Upwind does not support, it says so and changes nothing. At a workspace's root with no Next.js of its own, it names the apps to run it in. It looks for them in every folder up to four levels down, whatever the workspace calls its folders, and does the same above an app that is in no workspace. Before an install, it takes the Next.js version from the lockfile (npm, pnpm, Yarn or Bun), and a `catalog:` from the lockfile or the catalog. A version it cannot tell, such as `latest` with no lockfile, is not taken for a supported one: it stops and says to install first. A file that changed while it was asking is not written. A run on its own result changes nothing.
 
@@ -234,15 +229,9 @@ From a new empty directory outside this project, so that npm does not read the p
 
    Add the line to the config object you already have; nothing else in it changes. [Why `createRequire`](#why-createrequire-and-not-the-package-name) explains why the path is resolved and not written as the package name.
 
-4. Ignore what Upwind writes
+4. Check which files Git ignores
 
-   ```gitignore title=".gitignore"
-   # the deployment bundle a build writes
-   /.arkor/
-
-   # this machine's own copy of the project's storage, which `upwind dev` and `upwind build` bind
-   /.upwind/
-   ```
+   **Next release.** Run `git status --short` after the first build. Upwind writes a `.gitignore` inside each directory it creates. On older versions, keep `/.arkor/` and `/.upwind/` in the project’s `.gitignore`.
 
    `.arkor/` is rewritten by every build. `.upwind/` holds your local D1, KV and R2 data and a development auth secret; no deployment reads it. Neither belongs in git, and Tailwind CSS would [take the words in them for class names](/docs/resources/troubleshooting#the-stylesheet-has-classes-that-nothing-uses).
 
@@ -504,7 +493,7 @@ What remains for you to replace is only what you chose to build on Upwind:
 - **Code that uses `@stayingupwind/auth`**, and the route it mounts at `/__upwind/auth`. `upwind dev` and `upwind build` write that route into your `app` directory as a generated file; once the auth config is gone, delete the file if it is still there.
 - **`crons` in `upwind.config.ts`, `upwind.jsonc` or `upwind.json`.** A `vercel.json` that declares `crons` keeps working on Vercel as it is.
 
-You can then also remove `.arkor/` and `.upwind/` from `.gitignore`.
+If an earlier migration added root ignore rules, leave them in place until you remove the generated directories. Keep any local data you need.
 
 ## Related
 

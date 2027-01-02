@@ -18,7 +18,7 @@ Upwind は Cloudflare のほか、通常の Node.js 向けにもアプリをビ�
 1. package.json に起動用スクリプトがなければ `"start": "upwind start"` を追加してください。既存の `dev` と `build` スクリプトは変更しないでください。私が Node 用に別のビルドスクリプトを希望した場合は `"build:node": "upwind build --target=node"` を追加してください。
 2. `upwind build --target=node` を実行してください。最後に `@stayingupwind/adapter: wrote .arkor/node (… prerenders, … static files, … native files)` のような行が表示されるはずです。`native Node deployments do not provide …` で失敗した場合は止めて、プロジェクトが宣言している機能（cron ジョブ、ルートゲート、deploy.storage、deploy.cspNonce、Durable Objects、Containers、Workflows のいずれか）を報告してください。確認なしに削除しないでください。
 3. `upwind start --port 3000` でサーバーをバックグラウンド起動し、`upwind: native server listening on http://…:3000` が表示されたら `http://localhost:3000/` を取得して 200 が返ることを確認してください。SIGTERM でサーバーを停止し、終了コードが 0 であることを確認してください。
-4. .gitignore に `.upwind/` と `.arkor/` が含まれていることを確認してください。
+4. `.upwind/` と `.arkor/` がある場合は、その中身が Git の管理対象から外れていることを確認してください。
 
 アプリのコードや next.config は変更しないでください。変更したファイル、ビルド結果の要約行、手順 3 のステータスコードを報告してください。
 :::

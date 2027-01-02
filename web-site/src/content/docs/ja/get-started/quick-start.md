@@ -132,7 +132,7 @@ npx wrangler login
 
 ```text
 my-app
-├── .gitignore         # .arkor/ と .upwind/ を含む
+├── .gitignore
 ├── AGENTS.md          # Next.js が用意するコーディングエージェント向けのルールをそのまま収録
 ├── app/
 │   ├── globals.css    # @import "tailwindcss";

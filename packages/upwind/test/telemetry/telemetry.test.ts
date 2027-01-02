@@ -110,7 +110,7 @@ describe('what the CLI reports of a run', () => {
       completed('inspect', '/', app),
     ]).toMatchObject([
       { flags: ['--dry-run', '--json'], applied: false, next_support: 'supported' },
-      { flags: ['--apply'], apply: true, applied: true, written_count: 3, change_count: 3 },
+      { flags: ['--apply'], apply: true, applied: true, written_count: 2, change_count: 2 },
       { flags: ['--apply'], apply: true, applied: false, change_count: 0, success: true },
       { applied: false, next_support: 'unsupported', failure_stage: 'not-migratable' },
       { success: false, failure_stage: 'no-build' },

@@ -343,6 +343,6 @@ export async function readProject(projectDir: string): Promise<ProjectFacts> {
       contextCalls: openNext.contextCalls.map((file) => siteFile(file)),
     },
     nextConfig,
-    gitignore: await readIf(projectDir, '.gitignore'),
+    gitignore: directory === '.' ? undefined : await readIf(projectDir, '.gitignore'),
   };
 }

@@ -132,7 +132,7 @@ The run ends with the address your app is live at. [Deploy to Cloudflare](/docs/
 
 ```text
 my-app
-├── .gitignore         # includes .arkor/ and .upwind/
+├── .gitignore
 ├── AGENTS.md          # Next.js's own rules for coding agents, word for word
 ├── app/
 │   ├── globals.css    # @import "tailwindcss";

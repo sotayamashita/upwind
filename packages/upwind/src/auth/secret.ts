@@ -3,6 +3,7 @@ import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { PERSIST_DIR } from '../resources/local.ts';
+import { prepareLocalStorage } from '../resources/prepare-storage.ts';
 
 /**
  * A signing key for a project that has not chosen one, kept where the rest of this machine's copy
@@ -80,12 +81,11 @@ async function stored(file: string): Promise<string | undefined> {
  */
 export async function projectAuthSecret(projectDir: string): Promise<string | undefined> {
   const file = path.join(projectDir, PERSIST_DIR, SECRET_FILE);
-  const existing = await stored(file);
-  if (existing !== undefined) {
-    return existing;
-  }
-  const made = randomBytes(SECRET_BYTES).toString('base64url');
   try {
+    await prepareLocalStorage(path.join(projectDir, PERSIST_DIR));
+    const existing = await stored(file);
+    if (existing !== undefined) return existing;
+    const made = randomBytes(SECRET_BYTES).toString('base64url');
     await mkdir(path.dirname(file), { recursive: true });
     await writeFile(file, `${made}\n`, { mode: SECRET_MODE, flag: 'wx' });
     return made;

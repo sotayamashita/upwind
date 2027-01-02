@@ -19,25 +19,36 @@ const LEAVE_ALL_OUT = `# Written by Upwind. Nothing in this directory is part of
 *
 `;
 
-/** Has Git, and what goes by it, leave out all that is in a directory, where there is one. */
-async function leaveOut(directory: string): Promise<void> {
+async function ignoreContents(directory: string): Promise<void> {
   try {
-    // One that is there stays: to write it again is a change to all that watches the project.
+    // Rewriting an existing file would wake watchers and replace local exceptions.
     await writeFile(path.join(directory, '.gitignore'), LEAVE_ALL_OUT, { flag: 'wx' });
-  } catch {
-    // It is there, the directory is not, or nothing can be written to it: the build goes on.
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
   }
 }
 
-/** The same for each directory of Upwind's that there is, for before the app is compiled. */
+export async function prepareOutputDirectory(directory: string): Promise<void> {
+  await mkdir(directory, { recursive: true });
+  await ignoreContents(directory);
+}
+
+/** Cover output from earlier versions before the app is compiled. */
 export async function leaveOwnDirectoriesOut(projectDir: string): Promise<void> {
-  await Promise.all(OWN_DIRECTORIES.map(async (name) => leaveOut(path.join(projectDir, name))));
+  await Promise.all(
+    OWN_DIRECTORIES.map(async (name) => {
+      try {
+        await ignoreContents(path.join(projectDir, name));
+      } catch {
+        // A missing or read-only directory need not prevent compilation.
+      }
+    }),
+  );
 }
 
 /** The build's own directory, emptied: what this build writes is all that is ever in it. */
 export async function emptied(directory: string): Promise<string> {
   await rm(directory, { recursive: true, force: true });
-  await mkdir(directory, { recursive: true });
-  await leaveOut(directory);
+  await prepareOutputDirectory(directory);
   return directory;
 }

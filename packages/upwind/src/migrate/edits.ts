@@ -10,7 +10,7 @@ import { defaultScript, rewriteScript } from './scripts.ts';
 /**
  * What `upwind migrate` would change, file by file — and only these files, and only these parts of
  * them: `upwind` and `@stayingupwind/adapter` at this CLI's version, the `dev` and `build` scripts,
- * the adapter in `next.config`, and the build's folders in `.gitignore`. The application's own code,
+ * the adapter in `next.config`, and a nested Next.js build in `.gitignore`. The application's own code,
  * its other scripts and dependencies, its flags, comments and wrappers, and `vercel.json` are left
  * as they are.
  *
@@ -481,34 +481,19 @@ function nextConfigEdit(facts: ProjectFacts, manual: string[]): FileEdit | undef
   };
 }
 
-/** What a build writes that a repository does not keep, as create-upwind's `.gitignore` ignores it. */
-const IGNORED: readonly { readonly entry: string; readonly comment: string }[] = [
-  { entry: '/.arkor/', comment: '# the deployment bundle a build writes' },
-  { entry: '/.upwind/', comment: "# this machine's own copy of the project's storage" },
-];
-
 function normalizedRule(pattern: string): string {
   return pattern.trim().replace(/^\//u, '').replace(/\/$/u, '');
 }
 
-/** `.gitignore`: the deployment bundle and the local storage a build writes, where not ignored. */
 function gitignoreEdit(facts: ProjectFacts): FileEdit | undefined {
+  if (facts.buildDirectory === '.') return undefined;
   const text = facts.gitignore?.text ?? '';
-  const directory = facts.buildDirectory;
-  const patterns =
-    directory === '.'
-      ? IGNORED
-      : [
-          ...IGNORED.map(({ entry, comment }) => ({ entry: `/${directory}${entry}`, comment })),
-          { entry: `/${directory}/.next/`, comment: '# the Next.js build' },
-        ];
-  const lines = new Set(text.split(/\r?\n/u).map((pattern) => normalizedRule(pattern)));
-  const missing = patterns.filter(({ entry }) => !lines.has(normalizedRule(entry)));
-  if (missing.length === 0) {
+  const entry = `/${facts.buildDirectory}/.next/`;
+  if (text.split(/\r?\n/u).some((line) => normalizedRule(line) === normalizedRule(entry))) {
     return undefined;
   }
   const eol = lineEndOf(text);
-  const added = missing.map(({ entry, comment }) => `${comment}${eol}${entry}`).join(eol);
+  const added = `# the Next.js build${eol}${entry}`;
   // A blank line between what was there and what is added; a newline first where it had none.
   let lead = '';
   if (text !== '') {
@@ -518,7 +503,7 @@ function gitignoreEdit(facts: ProjectFacts): FileEdit | undefined {
     file: '.gitignore',
     before: facts.gitignore?.text,
     after: `${text}${lead}${added}${eol}`,
-    what: missing.map(({ entry }) => `${entry} ignored`),
+    what: [`${entry} ignored`],
   };
 }
 
@@ -529,7 +514,7 @@ export function planEdits(facts: ProjectFacts, version: string): EditPlan {
   const sibling = facts.buildDirectory === '..' || facts.buildDirectory.startsWith('../');
   if (sibling) {
     manual.push(
-      `the build is outside this package. Check the Next.js config in ${facts.buildDirectory} and ignore .arkor/, .upwind/ and .next/ there`,
+      `the build is outside this package. Check the Next.js config in ${facts.buildDirectory} and ignore .next/ there`,
     );
   }
   const edits = [

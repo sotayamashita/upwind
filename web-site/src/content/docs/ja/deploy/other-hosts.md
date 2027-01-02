@@ -71,7 +71,7 @@ NEXT_ADAPTER_PATH="$(node -p "require.resolve('@stayingupwind/adapter')")" pnpm 
 1. package.json の `@stayingupwind/adapter` と `upwind` が同じバージョンであることを確認してください。また、`next.config` で `adapterPath` に `createRequire(import.meta.url).resolve('@stayingupwind/adapter')` が設定されているか、ビルドスクリプトが `upwind build` であることを確認してください。どちらでもなければ止めて知らせてください。
 2. プロジェクトのパッケージマネージャーで `build` スクリプトを実行してください。
 3. `.arkor/bundle.json`、`.arkor/dependencies.json`、`.arkor/blobs/` があることを確認してください。`bundle.json` を読み、`deploymentId`、`staticFiles` と `prerenders` のそれぞれの項目数、`functions` に列挙された Function、あれば `crons` を報告してください。
-4. バンドルはビルド成果物なので、`.arkor/` が .gitignore に含まれていることを確認してください。
+4. `git check-ignore -v .arkor/bundle.json` でバンドルが Git の管理対象から外れていることを確認してください。
 
 アプリのコードや next.config は変更しないでください。手順 3 の結果と、ビルド時の警告をすべて報告してください。
 :::
