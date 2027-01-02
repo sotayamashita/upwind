@@ -147,7 +147,9 @@ export default config;
 
 This sets `adapterPath` for every build. To deploy the same project to Vercel, [set it only outside Vercel](/docs/deploy/vercel).
 
-The `.gitignore` covers `/node_modules`, Yarn and PnP files, `/.next/`, `/out/`, `/.arkor/` (the deployment bundle), `/.upwind/` (local storage and the development auth key), `.env*`, `*.pem`, debug logs, `*.tsbuildinfo` and `next-env.d.ts`. It also ignores `route.upwind-rust.js`, the Next.js route entries Upwind's adapter generates from `route.rs` files.
+The `.gitignore` covers `/node_modules`, Yarn and PnP files, `/.next/`, `/out/`, `.env*`, `*.pem`, debug logs, `*.tsbuildinfo` and `next-env.d.ts`. It also ignores `route.upwind-rust.js`, the Next.js route entries Upwind's adapter generates from `route.rs` files.
+
+**Next release.** The template drops the two rules for `.arkor/` and `.upwind/`. Upwind creates a `.gitignore` inside each directory instead.
 
 ### `package.json`
 

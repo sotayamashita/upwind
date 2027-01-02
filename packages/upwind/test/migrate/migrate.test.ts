@@ -108,7 +108,7 @@ describe('`upwind migrate`', () => {
     await expect(runMigrate(options(dir, { apply: true }))).resolves.toBe(0);
     expect(said[1]).toContain("With --apply, we'll write");
     expect(said.join('\n')).toContain(
-      'upwind: wrote package.json, next.config.ts, .gitignore\n\nRun these to install',
+      'upwind: wrote package.json, next.config.ts\n\nRun these to install',
     );
 
     const manifest = JSON.parse(read(dir, 'package.json')) as Record<
@@ -136,7 +136,7 @@ describe('`upwind migrate`', () => {
         "const nextConfig: NextConfig = {\n  ...(process.env.VERCEL ? {} : { adapterPath: createRequire(import.meta.url).resolve('@stayingupwind/adapter') }),\n",
       )}`,
     );
-    expect(read(dir, '.gitignore')).toContain('/.arkor/');
+    expect(read(dir, '.gitignore')).toBe(PLAIN['.gitignore']);
     expect(read(dir, 'app/page.tsx')).toBe(PLAIN['app/page.tsx']);
   });
 
@@ -189,7 +189,14 @@ describe('`upwind migrate`', () => {
   });
 
   it('writes nothing where a file it would replace cannot be read, and finishes on a run again', async () => {
-    const dir = written(PLAIN);
+    const dir = written({
+      ...PLAIN,
+      'package.json': JSON.stringify({
+        dependencies: { next: '16.5.3' },
+        scripts: { build: 'next build site' },
+      }),
+      'site/next.config.ts': 'export default {}',
+    });
     const before = read(dir, 'package.json');
     // A directory where `.gitignore` should be: what is there was never read, so nothing replaces it.
     const blocked = path.join(dir, '.gitignore');
@@ -205,8 +212,10 @@ describe('`upwind migrate`', () => {
     said = [];
 
     await expect(runMigrate(options(dir, { apply: true }))).resolves.toBe(0);
-    expect(said.join('\n')).toContain('upwind: wrote package.json, next.config.ts, .gitignore');
-    expect(read(dir, '.gitignore')).toContain('/.arkor/');
+    expect(said.join('\n')).toContain(
+      'upwind: wrote package.json, site/next.config.ts, .gitignore',
+    );
+    expect(read(dir, '.gitignore')).toContain('/site/.next/');
   });
 
   it('reads no file through a link: nothing it points at is said, and nothing is written over it', async () => {
@@ -848,7 +857,7 @@ describe('`upwind migrate` on the command line', () => {
 
     expect(result.status).toBe(0);
     expect(parsed).toMatchObject({ command: 'init', ok: true, applied: false });
-    expect(parsed['changes']).toHaveLength(3);
+    expect(parsed['changes']).toHaveLength(2);
     expect(snapshot(dir, PLAIN)).toStrictEqual(PLAIN);
   });
 

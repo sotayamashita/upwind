@@ -39,7 +39,7 @@ This is the change to an app that uses the SDK, here the one from its [guide for
 +    "build": "upwind build",
 ```
 
-It adds two dev dependencies as well, `upwind` and `@stayingupwind/adapter`, and two lines to `.gitignore`. **To leave, take the same lines out.**
+It adds two dev dependencies as well, `upwind` and `@stayingupwind/adapter`. **To leave, take the same lines out.**
 
 |                                     | Moving in               | Moving out                                   |
 | ----------------------------------- | ----------------------- | -------------------------------------------- |

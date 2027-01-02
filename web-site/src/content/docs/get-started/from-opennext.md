@@ -46,7 +46,7 @@ It writes nothing. It lists the files that call `getCloudflareContext`, marks ea
    npx upwind@latest migrate --apply
    ```
 
-   It edits `package.json`, `next.config` where it safely can, and `.gitignore`. Then install with your package manager.
+   It edits `package.json` and, where safe, `next.config`. Then install with your package manager.
 
 3. Name your stores
 

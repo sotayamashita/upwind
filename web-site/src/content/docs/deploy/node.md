@@ -18,7 +18,7 @@ Build this Upwind app as a native Node.js server and check that it runs.
 1. Add a script `"start": "upwind start"` to package.json if there is none. Do not change the existing `dev` and `build` scripts. If I want a separate build script for Node, add `"build:node": "upwind build --target=node"`.
 2. Run `upwind build --target=node`. It must end with a line like `@stayingupwind/adapter: wrote .arkor/node (… prerenders, … static files, … native files)`. If it fails with `native Node deployments do not provide …`, stop and report which feature the project declares (cron jobs, route gates, deploy.storage, deploy.cspNonce, Durable Objects, Containers or Workflows); do not remove it without asking me.
 3. Start the server in the background with `upwind start --port 3000`, wait until it prints `upwind: native server listening on http://…:3000`, then fetch `http://localhost:3000/` and confirm it answers 200. Stop the server with SIGTERM and confirm it exits 0.
-4. Make sure `.upwind/` and `.arkor/` are in .gitignore.
+4. Confirm that Git ignores the contents of `.upwind/` and `.arkor/` wherever they exist.
 
 Do not change application code or next.config. Report the files you changed, the build's summary line, and the status code of step 3.
 :::

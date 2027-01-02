@@ -71,7 +71,7 @@ Build this Upwind app's deployment bundle and check it is ready to hand to a hos
 1. Confirm `@stayingupwind/adapter` and `upwind` are in package.json at the same version, and that `next.config` sets `adapterPath` to `createRequire(import.meta.url).resolve('@stayingupwind/adapter')` (or that the build script is `upwind build`). If neither, stop and tell me.
 2. Run the project's `build` script with its package manager.
 3. Confirm `.arkor/bundle.json`, `.arkor/dependencies.json` and `.arkor/blobs/` exist. Read `bundle.json` and report: its `deploymentId`, how many entries `staticFiles` and `prerenders` have, which Functions it lists under `functions`, and its `crons` if any.
-4. Make sure `.arkor/` is in .gitignore; the bundle is a build output, not source.
+4. Run `git check-ignore -v .arkor/bundle.json` to verify that Git ignores the bundle.
 
 Do not change application code or next.config. Report the facts from step 3 and anything the build warned about.
 :::

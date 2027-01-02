@@ -219,7 +219,7 @@ Next.js resolves `adapterPath` from its own location, not your project's. With a
 
 `.arkor/` is the whole deployment: `bundle.json`, which describes the build; every prerendered page and static file, named by its hash; and the Functions that serve the rest. A build writes it from scratch every time.
 
-Do not commit it: a project made by `create-upwind` lists it in `.gitignore`. It is what your CI builds and your host deploys, so keep it as a CI artifact if you want to inspect or keep a build. See [Build output](/docs/concepts/build-output).
+Do not commit it: Git ignores its contents by default. It is what your CI builds and your host deploys, so keep it as a CI artifact if you want to inspect or keep a build. See [Build output](/docs/concepts/build-output).
 
 ### Where is my local data, and how do I reset it?
 
@@ -233,7 +233,7 @@ In `.upwind/` at the project root:
 | `.upwind/owners/`     | Which process holds the storage now, one at a time                                     |
 | `.upwind/auth/secret` | The development signing secret of `@stayingupwind/auth`, so sessions survive a restart |
 
-It is your machine's own copy, separate from any deployment's storage, and a project made by `create-upwind` lists it in `.gitignore`. To start over with empty storage, stop the dev server and delete `.upwind/`; the next `upwind dev` creates it again.
+It is your machine's own copy, separate from any deployment's storage, and Git ignores its contents by default. To start over with empty storage, stop the dev server and delete `.upwind/`; the next `upwind dev` creates it again.
 
 :::caution
 Deleting `.upwind/` deletes your local data, and nothing brings it back. To clear a stale lock after a crash, delete only `.upwind/owners/`.

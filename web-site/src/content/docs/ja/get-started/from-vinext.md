@@ -55,7 +55,7 @@ npx upwind@latest try
    npx upwind@latest migrate --apply
    ```
 
-   `dev` と `build` を Upwind に切り替え、`next.config` と `.gitignore` を編集します。その後、パッケージマネージャーでインストールしてください。
+   `dev` と `build` を Upwind に切り替え、`next.config` を編集します。その後、パッケージマネージャーでインストールしてください。
 
 4. 使うストアを設定し、バインディングを置き換える
 

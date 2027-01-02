@@ -55,7 +55,7 @@ An app made with `create-vinext-app` does not have `next` yet. Do the first two 
    npx upwind@latest migrate --apply
    ```
 
-   It points `dev` and `build` at Upwind, and edits `next.config` and `.gitignore`. Then install with your package manager.
+   It points `dev` and `build` at Upwind, and edits `next.config`. Then install with your package manager.
 
 4. Name your stores, and replace the bindings
 

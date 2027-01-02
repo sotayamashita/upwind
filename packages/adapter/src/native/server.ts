@@ -19,6 +19,7 @@ import {
   seedEntriesOf,
   seededGenerationAt,
 } from '../../../deploy/src/cache-seed.ts';
+import { prepareOutputDirectory } from '../own-directories.ts';
 import { drainNativeWork } from './drain.ts';
 import { nativeOrigin, nativeRequest, writeNativeResponse } from './http.ts';
 import { keepAliveTimeoutOf, listeningOn } from './listening.ts';
@@ -119,6 +120,12 @@ async function main(): Promise<void> {
     ? path.resolve(ROOT, '../.upwind/node-cache')
     : defaultCache;
   const cacheRoot = path.resolve(process.env['UPWIND_NODE_CACHE_DIR'] ?? outsideArtifact);
+  if (
+    path.basename(cacheRoot) === 'node-cache' &&
+    path.basename(path.dirname(cacheRoot)) === '.upwind'
+  ) {
+    await prepareOutputDirectory(path.dirname(cacheRoot));
+  }
   // The images it makes, beside the deployments' caches: one directory every deployment the root
   // serves shares, as an image of a URL of the internet is the same for each, and an image of a path
   // of the application is kept under the deployment that answered it (`image-cache.ts`).

@@ -63,9 +63,14 @@ describe('migrating a package from its deployment settings to the commands to ru
     expect(read(projectDir, 'next.config.ts')).toBe(top);
     expect(read(projectDir, 'site/next.config.ts')).toContain('adapterPath');
     expect(read(projectDir, 'package.json')).toContain('"upwind dev site"');
-    expect(read(projectDir, '.gitignore').split('\n')).toStrictEqual(
-      expect.arrayContaining(['/site/.arkor/', '/site/.upwind/', '/site/.next/']),
-    );
+    expect(read(projectDir, '.gitignore').split('\n')).toStrictEqual([
+      '/.arkor/',
+      '/.upwind/',
+      '',
+      '# the Next.js build',
+      '/site/.next/',
+      '',
+    ]);
 
     await runMigrate({ projectDir, ...APPLY });
 
@@ -178,22 +183,19 @@ describe('migrating a package from its deployment settings to the commands to ru
       const projectDir = written(PLAIN);
       const replace = files.replaceWhole;
       vi.spyOn(files, 'replaceWhole').mockImplementation(async (file, text) => {
-        if (file.endsWith('.gitignore')) {
-          if (edited)
-            writeFileSync(path.join(projectDir, 'next.config.ts'), '// changed meanwhile');
+        if (file.endsWith('next.config.ts')) {
+          if (edited) writeFileSync(path.join(projectDir, 'package.json'), '{}');
           throw new Error('write stopped');
         }
         await replace(file, text);
       });
 
       await expect(runMigrate({ projectDir, ...APPLY })).resolves.toBe(1);
-      expect(read(projectDir, 'package.json')).toBe(PLAIN['package.json']);
-      expect(read(projectDir, 'next.config.ts')).toBe(
-        edited ? '// changed meanwhile' : PLAIN['next.config.ts'],
-      );
+      expect(read(projectDir, 'package.json')).toBe(edited ? '{}' : PLAIN['package.json']);
+      expect(read(projectDir, 'next.config.ts')).toBe(PLAIN['next.config.ts']);
       expect(output.setJson).toHaveBeenLastCalledWith({
         applied: false,
-        written: edited ? ['next.config.ts'] : [],
+        written: edited ? ['package.json'] : [],
       });
     },
   );

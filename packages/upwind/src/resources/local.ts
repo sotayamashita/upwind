@@ -28,6 +28,7 @@ import {
   localWorkflowBridge,
 } from './local-workflows.ts';
 import { bindableStores, namedStores, rememberedStores, rememberStores } from './named-stores.ts';
+import { prepareLocalStorage } from './prepare-storage.ts';
 import { publishResources } from './publish.ts';
 import { discardAi, disposeLocalResources } from './shutdown.ts';
 import { sourceChanges } from './watch-sources.ts';
@@ -288,6 +289,7 @@ export function holdsLocalStorageClaim(projectDir: string): boolean {
  */
 async function claimStorage(persist: string): Promise<() => void> {
   const dir = path.join(persist, OWNERS_DIR);
+  await prepareLocalStorage(persist);
   await mkdir(dir, { recursive: true });
   const mine = path.join(dir, String(process.pid));
   await writeFile(mine, '');

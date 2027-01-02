@@ -51,7 +51,7 @@ Add Upwind's built-in storage to this Next.js app and prove it works.
    - writes `storage-check.txt` to the bucket and reads it back with `.text()`;
    - returns all three results with `Response.json`.
 4. Start the dev script in the background, wait for `http://localhost:3000/__upwind/health` to answer 200, then fetch `http://localhost:3000/storage-check` twice. The visit count must go up between the two answers. Stop the dev server.
-5. Confirm `.upwind/` exists and is listed in `.gitignore`; add it if it is not.
+5. Confirm that `.upwind/` exists and its contents stay out of `git status`.
 6. Delete `app/storage-check/` again. Anyone who can reach it writes to all three stores on every request, so it must not reach a deployment.
 
 Do not change any existing page, layout or configuration file. Report the files you created, changed or deleted, the two JSON answers, and any line the dev server printed that starts with `upwind:`.
@@ -214,7 +214,7 @@ They are Cloudflare's types, not the DOM's that the rest of a Next.js app is che
 
 - **Data survives restarts.** Stop and start `upwind dev`, and your rows, keys and objects are still there.
 - **Delete `.upwind/` to start from empty.** It is local data, and nothing else depends on it. Deleting it also deletes local Durable Object data and the development auth key, which signs everybody out.
-- **Keep it out of git.** `create-upwind` writes `.upwind/` into `.gitignore`. Add it to an existing app's `.gitignore` yourself.
+- **Keep it out of Git.** Check with `git check-ignore -v .upwind/auth/secret`. If no rule matches, add `/.upwind/` to your project’s `.gitignore`.
 - **One process at a time.** A directory of storage belongs to one runtime. Several can read it, but a write from a second one fails inside the runtime and leaves that query unanswered. So each run writes its process id into `.upwind/owners/`, and a run that finds another live process there publishes **no storage** and says so. In practice: do not run `upwind build` while `upwind dev` is running on the same project, and do not run two `upwind dev` servers on one project.
 
 :::caution[A build next to a running dev server has no storage]

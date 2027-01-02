@@ -4,7 +4,7 @@ sidebar: 既存のアプリ
 description: CLI とアダプターをインストールし、スクリプト 2 つと `next.config` の 1 行を設定して、`next build` がデプロイ用バンドルを生成することを確認します。ページの変更は不要です。
 ---
 
-既存の Next.js アプリに Upwind を追加します。作業は開発依存関係 2 つ、スクリプト 2 つ、`next.config` の 1 行、`.gitignore` の 2 行だけです。ページ、ルート、コンポーネントは変更しません。完了すると、`upwind dev` がフロントドアの後ろでアプリを配信し、`upwind build` でも CI からの通常の `next build` でも、毎回デプロイ用バンドル `.arkor/` が生成されます。新しくアプリを作る場合は[クイックスタート](/docs/get-started/quick-start)をご覧ください。
+既存の Next.js アプリに Upwind を追加します。作業は開発依存関係 2 つ、スクリプト 2 つ、`next.config` の 1 行だけです。ページ、ルート、コンポーネントは変更しません。完了すると、`upwind dev` がフロントドアの後ろでアプリを配信し、`upwind build` でも CI からの通常の `next build` でも、毎回デプロイ用バンドル `.arkor/` が生成されます。新しくアプリを作る場合は[クイックスタート](/docs/get-started/quick-start)をご覧ください。
 
 すでに導入した場合は、[開発サーバーとビルドの動作を確認します](#check-that-it-works)。`upwind try` だけを実行した場合、変更は一時コピーにしか加わっていません。
 
@@ -40,12 +40,7 @@ description: CLI とアダプターをインストールし、スクリプト 2 
  };
 ```
 
-```diff title=".gitignore"
-+# the deployment bundle a build writes
-+/.arkor/
-+# this machine's own copy of the project's storage
-+/.upwind/
-```
+**次のリリースから。** Upwind は `.arkor/` と `.upwind/` の作成時に、それぞれの中に `.gitignore` を書き込みます。以前の `upwind migrate` はプロジェクトの `.gitignore` に両方のディレクトリーを追加します。
 
 |                                            | 導入するとき                                                                | やめるとき                                                               |
 | ------------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -118,7 +113,7 @@ npx upwind@latest migrate --dry-run
 
 - `package.json` では、`upwind` と `@stayingupwind/adapter` を CLI と同じバージョンで厳密に指定して追加し、`dev` と `build` スクリプトの `next dev` と `next build` を置き換えます。`upwind` が受け付けないフラグ、ラッパー（`dotenv -- next dev`）、2 つ目のコマンドを含むスクリプトは変更せず、必要な手順を示します。
 - `next.config.*` では、[`next.config` の設定](#configure-nextconfig)にある `adapterPath` の行を追加します。対象は、設定がファイルの最上位にある 1 つのオブジェクトとして見つかる場合です。`export default { … }`、`module.exports = { … }`、または 1 つのオブジェクトとして宣言してエクスポートした `const` が該当します。ラップされた設定、計算で作られた設定、別のオブジェクトを展開している設定（展開元の `adapterPath` が優先されます）は変更せず、追加すべき行を示します。`{` と同じ行に設定を書いているオブジェクトも同様です。例外は Workflow SDK の `withWorkflow(…)` です。内側の設定に行を追加します。`vercel.json` や `.vercel/` がある場合は、Vercel が従来どおりにビルドできるよう、この行を追加しません。追加する場合も、[Vercel にもデプロイする](#deploy-on-vercel-too)と同じく、`VERCEL` が未設定のときだけアダプターを指定する形にします。Vercel の設定をすべてダッシュボードで行っているプロジェクトには、どちらのファイルもないためです。
-- `.gitignore` には `/.arkor/` と `/.upwind/` を追加します。
+- **次のリリースから。** `site` などのサブディレクトリーでビルドする場合、移行時にパッケージの `.gitignore` に追加するのは `/site/.next/` だけです。既存の規則は残ります。
 
 Next.js や Node.js は更新しません。Upwind が対応しないバージョンであればその旨を示し、何も変更しません。独自の Next.js を持たないワークスペースのルートで実行すると、実行すべきアプリを示します。アプリはフォルダー名に関係なく 4 階層下まで探し、ワークスペースではないフォルダーの下にあるアプリも見つけます。インストール前は、Next.js のバージョンをロックファイル（npm、pnpm、Yarn、Bun）から読み取り、`catalog:` はロックファイルまたはカタログから解決します。ロックファイルがない状態の `latest` のように判断できないバージョンは、対応しているとは見なしません。先にインストールするよう示して停止します。確認を求めている間に変更されたファイルには書き込みません。変更後のプロジェクトでもう一度実行しても、何も変更しません。
 
@@ -234,15 +229,9 @@ npm がプロジェクトの `.npmrc` を読み取らないように、プロジ
 
    既存の設定オブジェクトにこの行を加え、他はそのままにします。パッケージ名を書かずにパスを解決する理由は、[なぜ `createRequire` を使うのか](#why-createrequire-and-not-the-package-name)で説明します。
 
-4. Upwind の出力を Git の管理対象から外す
+4. Git の除外対象を確認する
 
-   ```gitignore title=".gitignore"
-   # ビルドで生成するデプロイ用バンドル
-   /.arkor/
-
-   # `upwind dev` と `upwind build` がバインドするプロジェクトのストレージのローカルコピー
-   /.upwind/
-   ```
+   **次のリリースから。** 初回ビルド後に `git status --short` で確認してください。Upwind が各ディレクトリー内に `.gitignore` を作ります。以前のバージョンでは、プロジェクトの `.gitignore` に `/.arkor/` と `/.upwind/` を記載してください。
 
    `.arkor/` はビルドごとに書き換わります。`.upwind/` にはローカルの D1、KV、R2 のデータと開発用の認証シークレットが入り、デプロイ先からは参照されません。どちらも Git には含めません。除外しないと、Tailwind CSS が[中の単語をクラス名として扱います](/docs/resources/troubleshooting#the-stylesheet-has-classes-that-nothing-uses)。
 
@@ -504,7 +493,7 @@ Upwind は自分で追加した行以外にソースを変更しません。導�
 - **`@stayingupwind/auth` を使うコード**と、それが `/__upwind/auth` にマウントするルート。`upwind dev` と `upwind build` はこのルートを `app` ディレクトリーに生成します。認証設定の削除後もファイルが残っていれば削除してください。
 - **`upwind.config.ts`、`upwind.jsonc`、`upwind.json` の `crons`。** `crons` を宣言した `vercel.json` は Vercel でそのまま動作します。
 
-最後に `.gitignore` から `.arkor/` と `.upwind/` も削除できます。
+以前の移行でルートに除外規則を追加した場合は、生成ディレクトリーを削除するまで残してください。必要なローカルデータは保管してください。
 
 ## 関連ページ
 

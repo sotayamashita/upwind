@@ -51,7 +51,7 @@ Add a Rust Route Handler to this Next.js app, served by Upwind.
    ```
 
 4. Confirm that the directory holds no other `route.*`, `page.*` or `route.go` file, and that `pageExtensions` in `next.config` (if set) does not contain `rs`.
-5. Append these three lines to `.gitignore` if they are not there: `.upwind/`, `route.upwind-rust.js`, `!route.upwind-rust.js/`.
+5. Append `route.upwind-rust.js` and `!route.upwind-rust.js/` to `.gitignore` if missing.
 6. Start the project's dev script in the background, wait until the server answers, then request `/api/hello/Ada` (after the `basePath`, if one is set) and confirm the body is `Hello, Ada!`. Stop the dev server.
 7. Run the project's build script and confirm that `.arkor/bundle.json` has an entrypoint whose `pathname` ends in `/api/hello/[name]` and that carries `"sourceLanguage": "rust"`.
 
@@ -90,12 +90,11 @@ Do not edit any generated `route.upwind-rust.js` file or anything under `.upwind
 3. Keep generated files out of Git
 
    ```gitignore title=".gitignore"
-   .upwind/
    route.upwind-rust.js
    !route.upwind-rust.js/
    ```
 
-   The first line excludes the compiled modules and Cargo caches, the second the generated wrapper beside each `route.rs`. The third keeps an App Router _directory_ that happens to be named `route.upwind-rust.js` under version control.
+   The first line excludes the generated wrapper beside each `route.rs`. The second keeps directories with the same name under version control. Starting with the next release, Upwind ignores compiled modules and Cargo caches through `.upwind/.gitignore`.
 
 4. Run it
 
